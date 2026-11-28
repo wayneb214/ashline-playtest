@@ -775,7 +775,7 @@ body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
 .op-push { background: #7a1f1f; color: #fff; } .op-hold { background: #2a3b30; color: #f0e2bd; } .op-abort { background: #3a3a3a; color: #eee; }
 .opchose { text-align: center; font: 700 1rem var(--type, monospace); letter-spacing: .2em; text-transform: uppercase; }
 
-/* ---------- feel step 4: painted desk, manila files, verbs and pace, desk-object meters ---------- */
+/* ---------- feel step 4: painted desk, manila files, desk-object meters ---------- */
 @keyframes lampp { 50% { filter: brightness(1.35); } }
 /* manila case file */
 .casefile.manila { position: relative; background: linear-gradient(180deg, #d9bf86, #c8a96b); color: #2b2214; padding: 18px 14px 12px; margin-top: 18px; border-radius: 2px 8px 8px 8px; box-shadow: 0 10px 22px rgba(0,0,0,.55), inset 0 0 40px rgba(110,80,30,.35); }
@@ -789,14 +789,6 @@ body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
 .casefile.manila .kicker { color: #7a2a1a; }
 .redline { font: 0.875rem var(--type, monospace); color: #5a4320; margin: 8px 0 0; }
 .redact { background: #111; color: #111; border-radius: 1px; padding: 0 2px; letter-spacing: -.1em; user-select: none; }
-/* verbs + pace */
-.verbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.verb { min-height: 52px; background: linear-gradient(180deg, #efe3c4, #dccb9f); color: var(--paper-ink); border: 1px solid #8f7440; border-radius: 6px; padding: 6px; text-align: left; }
-.verb b { display: block; font-size: 1rem; } .verb small { font-size: 0.9375rem; color: var(--paper-mute); }
-.verb.sel { box-shadow: 0 0 0 3px var(--brass); background: linear-gradient(180deg, #f6ecd2, #e6d6ab); }
-.pace { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font: 700 0.875rem var(--type, monospace); text-transform: uppercase; letter-spacing: .08em; color: var(--brass-hi); }
-.pace input { flex: 1; accent-color: #c9a24e; height: 32px; }
-.pacenote { margin: 0 0 6px; font-size: 0.9375rem; text-align: center; opacity: .85; }
 /* HUD meters as desk objects */
 .meter .lamp { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: radial-gradient(circle, #ff7a6a, #c41f12 70%); box-shadow: 0 0 8px 2px rgba(255,60,40,.6); }
 .meter .mgauge { width: 22px; height: 13px; margin-right: 4px; vertical-align: -1px; }
@@ -1571,7 +1563,6 @@ ul.risklist { margin: 4px 0 6px; padding-left: 1.3em; list-style: none; } ul.ris
 .followstrip { padding: 0 10px; }
 .followstrip[open] { padding-bottom: 8px; }
 .followstrip summary { min-height: 44px; box-sizing: border-box; padding: 12px 0; }
-.pace input { height: 44px; min-height: 44px; }
 .tipsopt { min-height: 48px; width: 100%; box-sizing: border-box; }
 .tipsopt input { width: 26px; height: 26px; }
 
@@ -1602,7 +1593,6 @@ body:has([data-screen="op"].asking) #subtitle { display: none; }
    (opening "Show the maths") stops above it. */
 #view { scroll-padding-bottom: calc(var(--safe-b, 0px) + 120px); }
 /* QA round 4: the dial's starting point, "other things" and the limit lines: plain, so the chips stay the reasons */
-.dial .reasons .dnote { color: #d8c89c; font-weight: 400; background: rgba(255,255,255,.06); }
 
 /* round 5: the replay screen after the last epilogue: how close you came, every ending, one hint */
 .rpull .rp-close { font-size: 1.0625rem; line-height: 1.45; margin: 8px 0 10px; }
@@ -1807,3 +1797,12 @@ body:has([data-screen="op"].asking) #subtitle { display: none; }
 .eodlast .flash-card .bar .stamp { color: #8a1c18; background: #efe6d2; }
 .eod .medal.bronze .disc { background: radial-gradient(circle at 35% 30%, #8a5530, #663a1b 55%, #40220b); color: #fff3e6; }
 .eodlast .flash-card .tele b { color: #8a1c18; }
+
+/* the plan screen: three plan cards; the chosen one opens a Send button under it */
+.plan { margin: 0 0 12px; }
+.plan .card.appr { margin-bottom: 0; }
+.plan.open .card.appr { border-radius: 3px 3px 0 0; }
+.plan .sendbtn { margin-top: 0; min-height: 52px; border-radius: 0 0 6px 6px; }
+.plan .closewarn { margin: 0; border-radius: 0; }
+.iffail { margin: 10px 0 0; padding-top: 8px; border-top: 1px dotted rgba(42,36,27,.4); font-size: 0.9375rem; line-height: 1.4; color: #3a3224; }
+.iffail b { font-family: var(--type, monospace); font-size: 0.9375rem; letter-spacing: .02em; color: #6e120e; }

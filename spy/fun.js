@@ -110,12 +110,12 @@
   const HINT = {
     first_win: "Send an officer with a green \u2713 on the plan they rate best. That is the surest CLOSED stamp.",
     mole: "Day 1: read the file notes and the debriefs before you name anyone. The mole slips on a small detail.",
-    clean_day: "Get through one day with no FAILED stamp. An abort counts as failed, and so does a case left on the desk at midnight.",
+    clean_day: "Get through one day with no FAILED stamp. Pulling out counts as failed, and so does a case left on the desk at midnight.",
     gold_day: "No failed case that day, and No.10 trust and Service averaging 62 or more at midnight.",
     lie_detector: "Day 3, York: two rounds of watchers\u2019 stories. Each time, tap the story the clues rule out. Get both right.",
     home: "Day 3: win the exfil and bring her home. Trading her doesn\u2019t count.",
     trust: "Keep No.10 trust at 40 or above from Day 1 to the end of Day 3.",
-    no_hurt: "Through Day 3, nobody wounded, burned or lost. Aborting on the radio always brings an officer home safe; holding does too, unless it\u2019s a trap.",
+    no_hurt: "Through Day 3, nobody wounded, burned or lost. Pulling out on the radio always brings an officer home safe; holding does too, unless it\u2019s a trap.",
     all_gold: "Gold on Days 1, 2 and 3 of the same game.",
     eagle_eye: "Day 4, \u2018Faces at the window\u2019: tap the face that is in both photos.",
     leak: "Day 4: clear suspects before you name the leak. Three cleared leaves one.",
@@ -188,7 +188,7 @@
   function promo() {
     const S = A().S(); if (!S.promo || !S.promo.length || document.getElementById("sheet")) return;
     const p = S.promo.shift(), k = p[0], t = GT[p[1]], ag = A().AG(k); A().save(S.screen || "briefing");
-    MENU.sheet('<div class="promo"><div class="kicker">Promotion \u00b7 Albion House</div><img class="portrait" src="img/' + ag.img + '.jpg" alt=""><h2>' + A().esc(ag.name) + '</h2><p>Earned a new trait in the field:</p><span class="badge grown big">' + t.n + "</span><p class=\"fine\">" + t.tx + ". It shows on the odds dial when it counts.</p>" + '<button class="btn primary" id="promo-ok">Well done</button></div>', "promo-sheet");
+    MENU.sheet('<div class="promo"><div class="kicker">Promotion \u00b7 Albion House</div><img class="portrait" src="img/' + ag.img + '.jpg" alt=""><h2>' + A().esc(ag.name) + '</h2><p>Earned a new trait in the field:</p><span class="badge grown big">' + t.n + "</span><p class=\"fine\">" + t.tx + ". It counts towards the odds whenever it applies.</p>" + '<button class="btn primary" id="promo-ok">Well done</button></div>', "promo-sheet");
     if (window.SFX && SFX.stamp) SFX.stamp(); FEEL.buzz("win");
     document.getElementById("promo-ok").onclick = function () { MENU.close(); promo(); };
     MENU.coach("promo", "Officers earn <b>XP</b> from successes. At 2, 5 and 8 XP they gain a new trait that lifts their odds.");

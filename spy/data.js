@@ -56,6 +56,22 @@ window.AH_DATA = (function () {
       head: { win: "Arrests at North Sea cable station; outage averted", mixed: "Cable station closed overnight in \u2018security drill\u2019", loss: "Blackout as harbour data hub hit; questions for London" }
     }
   };
+  // "If it fails: ..." on every plan card. One clause per plan, in the order of the case's plans: what goes wrong, in the
+  // case's own story. The gauges it moves are added by AH.failLine from the plan's real loss, so the line can't drift from the game.
+  const FAILS = {
+    defector: ["She is picked up at the caf\u00e9.", "The car is stopped and she is detained.", "Varenia demands her back and the station holds her."],
+    mole: ["The bait is ignored and another operation is compromised.", "Both leave angry and another operation is compromised.", "The mole keeps passing names through the gaps."],
+    leak: ["The editor prints the name anyway.", "The copy isn\u2019t found and the name runs.", "The statement comes too late and the name runs."],
+    sabotage: ["The cutters slip past and the hub goes dark.", "The net closes too late and the hub goes dark.", "The alert goes out and the hub goes dark anyway."],
+    safehouse: ["They burn the papers and flee the flat.", "The door goes in as the papers burn and they flee.", "The raid is leaked and they flee the flat."],
+    exit: ["They slip past the gangway and leave the country.", "They switch cars and leave the country.", "The ports close too late and they are already abroad."],
+    york: ["Your watcher is noticed and the police are called.", "The real gas board rings and the police are called.", "A neighbour hears the back door and calls the police."],
+    watch: ["He spots the caf\u00e9 window and moves on.", "He spots the lens and the rooftop is reported.", "He bolts and has seen your officer\u2019s face."],
+    manchester: ["The interpreter notices our man and the delegation bristles.", "The delegation learns who the translator is and walks out.", "The key card is traced and the delegation walks out."],
+    recon: ["A guard checks their papers and sends them away.", "The guards stop the ride and question the cyclists.", "A patrol boat finds the canoe."],
+    press: ["The editor says no and the name runs.", "The request is leaked and the name runs.", "The rumour fizzles and the name runs."],
+    find: ["The trail goes cold by teatime.", "The police ask why, and the Varenians complain.", "The driver spots the tail and tells Kesk."]
+  };
   const PLACES = { Bergen: [49, 33], Rotterdam: [42, 54] };
   const REPORTS = [
     { id: "Bergen", alt: false, src: "Agent report \u00b7 via Gareth", grade: "Usually reliable", q: "\u201cThey go for the Bergen landing station. Tonight, after the shift change. I saw the van myself.\u201d" },
@@ -83,7 +99,7 @@ window.AH_DATA = (function () {
   const DIFFICULTY = {
     easy: { name: "Easy", txt: "Kinder odds, deadlines an hour later, setbacks cost less, two bugs in the locker. Starts at No.10 trust 55, Service 58.", odds: 10, due: 1, start: { capital: 55, service: 58 }, kit: { bug: 2, passport: 1, car: 1, key: 1 } },
     standard: { name: "Standard", txt: "The day as written. Starts at No.10 trust 50, Service 50.", odds: 0, due: 0, start: { capital: 50, service: 50 }, kit: { bug: 1, passport: 1, car: 1, key: 1 } },
-    hard: { name: "Hard", txt: "Harsher odds, deadlines an hour earlier, less time to decide in the field, no safe-house key. Starts at No.10 trust 40, Service 45. Every Abort costs No.10 trust 6: six on their own take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
+    hard: { name: "Hard", txt: "Harsher odds, deadlines an hour earlier, less time to decide in the field, no safe-house key. Starts at No.10 trust 40, Service 45. Every pull-out costs No.10 trust 6: six on their own take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
   };
 
   // first-run tips (shown once each, can be switched off)
@@ -150,6 +166,6 @@ window.AH_DATA = (function () {
     hollis: [{ n: "Unflappable", tx: "Bold plans add no strain" }, { n: "Muscle", risk: "high", v: 6, tx: "Old soldier" }, { n: "Slow", risk: "med", v: -4, tx: "Takes his time" }],
     sam: [{ n: "Back roads", tx: "Every plan takes 1h less" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 8, tx: "Knows every road" }, { n: "Talker", risk: "low", v: -4, tx: "Can\u2019t sit still" }]
   };
-  return { TRAITS: TRAITS, METERS: METERS, AGENTS: AGENTS, SITS1: SITS1, PLACES: PLACES, REPORTS: REPORTS, TRUTH: TRUTH, EMBLEM: EMBLEM,
+  return { TRAITS: TRAITS, METERS: METERS, AGENTS: AGENTS, SITS1: SITS1, FAILS: FAILS, PLACES: PLACES, REPORTS: REPORTS, TRUTH: TRUTH, EMBLEM: EMBLEM,
     RECRUITS: RECRUITS, KIT: KIT, DIFFICULTY: DIFFICULTY, TIPS: TIPS, UKPLACES: UKPLACES, SITS2: SITS2, SUSPECTS: SUSPECTS, CLUES: CLUES, TEMPERS: TEMPERS };
 })();

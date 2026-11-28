@@ -1,5 +1,5 @@
 /* ops.js: the live operation. After C sends an officer, the radio runs for 15-25 seconds,
-   with one timed call to make halfway through: Push, Hold or Abort. Pauses with the ☰ menu. */
+   with one timed call to make halfway through: Push, Hold or Pull out. Pauses with the ☰ menu. */
 (function () {
   "use strict";
   const LINES = {
@@ -23,10 +23,10 @@
       "{n}: Every light on the floor just went off at once. They\u2019re waiting for someone.",
       "{n}: There\u2019s a man on the roof opposite with a long lens. Pointed at my door, not theirs."]
   };
-  const CHOICE = { push: { t: "Push" }, hold: { t: "Hold" }, abort: { t: "Abort" } };
+  const CHOICE = { push: { t: "Push" }, hold: { t: "Hold" }, abort: { t: "Pull out" } };
   // the trade-off under each answer, from the same numbers resolve() applies (opmodel.js via A.opTerms).
   // op-balance v5/v7 (Wayne): three labelled lines on every button, in one aligned layout. Hold and Push: Best case / Worst case /
-  // Risk. Abort has only one result, so: Outcome / Cost / Risk. Short, neutral, true to the effects; plain words, no percentages.
+  // Risk. Pull out has only one result, so: Outcome / Cost / Risk. Short, neutral, true to the effects; plain words, no percentages.
   // panel 6 v7: the risk is 5 dots (A.riskLevel, filled = chance of failure) with a short reason true to the state; Hold and Push
   // show the dots of their own real chance (round 4: they may share a count). The exact working is on the result card afterwards.
   // ALL the button wording lives in WORDS: change it here and nowhere else. {placeholders} are filled from the real state:
@@ -141,7 +141,7 @@
   }
   // The marker and the radio tell the same story: the officer crosses the map before ARR (only travel lines then),
   // says "in position" on arrival, and stays at the target (circling within NEAR map units) for everything seen there.
-  // Only "lost" drifts them off a little, and only Abort takes them back along the route.
+  // Only "lost" drifts them off a little, and only a Pull out takes them back along the route.
   const ARR = 0.18, NEAR = 7;
   function placeAt(f, st) {
     const ease = function (x) { x = Math.max(0, Math.min(1, x)); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
@@ -220,7 +220,7 @@
       let i = 0; p.classList.add("typing");
       const iv = setInterval(function () { i += 2; p.textContent = txt.slice(0, i); r.scrollTop = r.scrollHeight; if (i >= txt.length || !p.isConnected) { clearInterval(iv); p.textContent = txt; p.classList.remove("typing"); } }, 24);
     };
-    const finish = function () { clearInterval(timer); timer = null; delete A.S().opPending; delete A.S().opLive; settleCall(A, id, k, a, kit, trap, chosen); cur.id = null; };
+    const finish = function () { clearInterval(timer); timer = null; delete A.S().opPending; delete A.S().opLive; settleCall(A, id, k, a, kit, trap, chosen); };
     const choose = function (c) {
       if (chosen) return; chosen = c; FEEL.buzz(c === "abort" ? "heavy" : "tap");
       // QA round 1 (N5): the call is saved the moment it is made, so closing the app before the result can't undo it
@@ -238,7 +238,7 @@
       if (!$("opask") || chosen) return;
       if (trap && !tellTxt) { tellTxt = fill(fresh(LINES.trap, A), A, k, id); say("\u26a0 " + tellTxt, "warn", "tell"); } // the tell, before the question and the buttons
       const La = voiced(k, "ask"); say(La ? said(La) : fill(pick(LINES.ask, A), A, k, id), "ask", "ask"); if (La) speak(k, "ask");
-      // Push / Hold / Abort only appear once the officer has finished the question
+      // Push / Hold / Pull out only appear once the officer has finished the question
       const scr = document.querySelector('[data-screen="op"]'); if (scr) scr.classList.add("asking");
       // panel 6 B4: and once the words have finished typing out on the radio (voice or not), so the buttons never land mid-sentence
       const typed = function (fn) { const done = function () { return !document.querySelector("#radio p.typing"); }; if (done()) return fn(); const iv = setInterval(function () { if (done() || !$("opask")) { clearInterval(iv); fn(); } }, 60); };
@@ -267,7 +267,7 @@
       $("opask").innerHTML = (tellTxt ? '<p class="optell" role="note">\u26a0 <b>On the radio just now:</b> \u201c' + esc(tellTxt.replace(/^[^:]+:\s*/, "")) + "\u201d</p>" : "") + '<div class="opchoice">' + ["abort", "hold", "push"].map(function (c) { return '<button class="btn opbtn op-' + c + '" data-op="' + c + '"><b>' + CHOICE[c].t + '</b><small class="optrade">' + TD[c] + "</small></button>"; }).join("") + '<p class="opwait">The line stays open until you choose.</p>' + meansHTML() + "</div>";
       document.querySelectorAll("[data-op]").forEach(function (b) { b.onclick = function () { choose(b.getAttribute("data-op")); }; });
       bindMeans();
-      MENU.coach("op", "Halfway through, your officer asks for a call. <b>Push</b> is the long shot: worse odds than Hold, but two and a half times the gains if it works; a fail costs in full and can blow their cover (likelier when they\u2019re stressed). <b>Hold</b> has the better odds and keeps them safe (unless it\u2019s a trap); waiting costs some Service, and if it fails you lose half of what the plan risks. <b>Abort</b> brings them home safe and more loyal, but the case is lost and No.10 notices. Listen for signs of a trap. Risk dots, under their name and on each button, show how likely it is to fail: more filled dots, more risk. They wait for your answer.");
+      MENU.coach("op", "Halfway through, your officer asks for a call. <b>Push</b> is the long shot: worse odds than Hold, but two and a half times the gains if it works; a fail costs in full and can blow their cover (likelier when they\u2019re stressed). <b>Hold</b> has the better odds and keeps them safe (unless it\u2019s a trap); waiting costs some Service, and if it fails you lose half of what the plan risks. <b>Pull out</b> brings them home safe and more loyal, but the case is lost and No.10 notices. Listen for signs of a trap. Risk dots, under their name and on each button, show how likely it is to fail: more filled dots, more risk. They wait for your answer.");
     };
     if (timer) clearInterval(timer);
     moveMark(0, st);
@@ -289,34 +289,5 @@
       if (t >= total) finish();
     }, 100);
   }
-  // ---- how it's done: a verb that fits the plan, and a pace from Careful to Fast ----
-  const VERBS = {
-    surveil: { t: "Surveil", d: "Watch and wait", risk: "low" },
-    approach: { t: "Approach", d: "Talk your way in", risk: "med" },
-    burgle: { t: "Burgle", d: "Get in, get out", risk: "high" },
-    turn: { t: "Turn", d: "Win someone over", cases: ["defector", "mole", "courier", "leak"] }
-  };
-  const PACE = [{ t: "Careful", odds: 6, hours: 1 }, { t: "Steady", odds: 0, hours: 0 }, { t: "Fast", odds: -8, hours: -1 }];
-  let cur = { id: null, k: null, verb: null, touched: false, pace: 1 };
-  const fits = function (v, id, a) { const V = VERBS[v]; return V.cases ? V.cases.indexOf(id) >= 0 : V.risk === a.risk; };
-  const best = function (id, a) { return fits("turn", id, a) && a.risk !== "high" ? "turn" : Object.keys(VERBS).filter(function (v) { return fits(v, id, a); })[0] || "approach"; };
-  function reset(id, k) { cur = { id: id, k: k, verb: null, touched: false, pace: 1 }; }
-  function parts(id, k, a, add) {
-    if (cur.id !== id || cur.k !== k) return;
-    const v = cur.touched && cur.verb ? cur.verb : best(id, a); if (!cur.touched) cur.verb = v;
-    add(VERBS[v].t + (fits(v, id, a) ? " fits" : " doesn\u2019t fit"), fits(v, id, a) ? 5 : -5);
-    add(PACE[cur.pace].t, PACE[cur.pace].odds);
-  }
-  function hours() { return cur.id ? PACE[cur.pace].hours : 0; }
-  function controls(id, k, a) {
-    if (a && !cur.touched) cur.verb = best(id, a);
-    return '<h3 class="question">How exactly?</h3><div class="verbs">' + Object.keys(VERBS).map(function (v) { return '<button class="verb' + (cur.verb === v ? " sel" : "") + '" data-verb="' + v + '"><b>' + VERBS[v].t + "</b><small>" + VERBS[v].d + "</small></button>"; }).join("") + "</div>" +
-      '<label class="pace"><span>Careful</span><input type="range" id="pace" min="0" max="2" step="1" value="' + cur.pace + '" aria-label="Pace: careful to fast"><span>Fast</span></label><p class="pacenote">' + PACE[cur.pace].t + ": " + (PACE[cur.pace].odds ? (PACE[cur.pace].odds > 0 ? "better odds, " : "worse odds, ") : "") + (PACE[cur.pace].hours ? (PACE[cur.pace].hours > 0 ? "+1h" : "\u22121h") : "no change") + "</p>";
-  }
-  function bind(draw) {
-    document.querySelectorAll("[data-verb]").forEach(function (b) { b.onclick = function () { cur.verb = b.getAttribute("data-verb"); cur.touched = true; if (window.SFX && SFX.type) SFX.type(); draw(); }; });
-    const r = document.getElementById("pace"); if (r) r.onchange = function () { cur.pace = +r.value; if (window.SFX && SFX.tick) SFX.tick(); draw(); };
-    MENU.coach("verbs", "Pick <b>how</b> it\u2019s done. A verb that fits the plan makes it a little more likely to work. Slide towards <b>Careful</b> for better odds but more hours, or <b>Fast</b> to save time.");
-  }
-  window.OPS = { settlePending: settlePending, resumeLive: resumeLive, terms: terms, WORDS: WORDS, wfill: wfill, MAPS: MAPS, run: run, placeAt: placeAt, ARR: ARR, NEAR: NEAR, LINES: LINES, parts: parts, controls: controls, bind: bind, reset: reset, hours: hours };
+  window.OPS = { settlePending: settlePending, resumeLive: resumeLive, terms: terms, WORDS: WORDS, wfill: wfill, MAPS: MAPS, run: run, placeAt: placeAt, ARR: ARR, NEAR: NEAR, LINES: LINES };
 })();

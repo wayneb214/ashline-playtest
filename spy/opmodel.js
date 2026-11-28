@@ -1,4 +1,4 @@
-/* opmodel.js: the live-op radio call (Abort / Hold / Push) in numbers. No DOM.
+/* opmodel.js: the live-op radio call (Pull out / Hold / Push) in numbers. No DOM.
    One source for the buttons (ops.js), the result (spy.js resolve) and the balance sim (test/op-balance-sim.mjs),
    so the words on the buttons, what the game applies and what the sim scored can't drift apart. */
 (function (root) {
@@ -6,9 +6,9 @@
   function make(P) {
     const OPT = P.OPT, TRAP = P.TRAP;
     const cl = function (x) { return Math.max(5, Math.min(95, Math.round(x))); };
-    // the chance of the plan coming off after the call (Abort has no roll: the case is lost)
+    // the chance of the plan coming off after the call (Pulling out has no roll: the case is lost)
     // On a trap the odds are cut hard and capped (Push at most TRAP.pushCap, Hold at most TRAP.holdCap), so a strong plan
-    // can't make a trap look worth pushing: whatever the base, the screen says Abort.
+    // can't make a trap look worth pushing: whatever the base, the screen says Pull out.
     function odds(choice, base, trap) {
       if (choice === "abort") return 0;
       // panel 6 v2 (Wayne): Push is the long shot. Hold's chance is the base plus Hold's edge, kept to (5 + gap)..OPT.hold.cap (85) unless the base is already higher, and
@@ -45,7 +45,7 @@
   // Hold is the steady call: +16% on the odds (adding no further than 85%, and never lowering them), the plan's normal gains, a failed Hold lands half the losses;
   // waiting costs No.10 trust 1 and Service 6 (the team tied up watching). Push is the long shot: always 14 below Hold (so at
   // most 71%, or 14 below an already higher base), but x2.5 the plan's gains on a win (QA round 4: and never less than No.10 trust +5, Service +3 on the top bar, so a pushed win is always a visible win); a failed Push lands the full losses, the officer comes back wounded, and
-  // their cover is blown 10% of the time (+5% per point of stress). Abort is the sure thing: the case is lost and No.10 -6,
+  // their cover is blown 10% of the time (+5% per point of stress). Pulling out is the sure thing: the case is lost and No.10 -6,
   // but the officer comes home (+1 loyalty).
   // A trap (1 live op in 5, never the first): Push -30% and at most 22%, cover blown 2 times in 3; Hold -25% and at most 28%, no longer safe.
   const NOW = { OPT: { push: { mod: 2, gap: 14, winX: 2.5, winMin: { capital: 5, service: 3 }, failService: 0, burn: 0.1, burnStress: 0.05, stress: 0 }, hold: { mod: 16, cap: 85, trust: -1, service: -6, stress: 0, lossX: 0.5 }, abort: { trust: -6, loyal: 1 } },

@@ -308,9 +308,9 @@
 
   // ---------- the listening pod ----------
   const POD = [
-    { t: "Navy divers from a trawler", d: "A fishing boat with a decompression chamber where the fish should be. Slow and careful.", risk: "low", hrs: 3, mod: 4, win: { secrecy: 10 }, mixed: { secrecy: -2 }, loss: { safety: -10, secrecy: -6 } },
-    { t: "Send the submarine", d: "In and out in one night. If it goes wrong, it goes very wrong.", risk: "high", hrs: 2, mod: 18, pm: 50, win: { secrecy: 8, capital: 6 }, mixed: { capital: -6 }, loss: { capital: -14, trust: -8 } },
-    { t: "A wind-farm survey ship", d: "A cover story with a hull: a survey licence, a crane, a very bored crew.", risk: "med", hrs: 3, mod: 0, win: { secrecy: 6, trust: 4 }, mixed: { trust: -4 }, loss: { trust: -8, secrecy: -8 } }];
+    { t: "Navy divers from a trawler", d: "A fishing boat with a decompression chamber where the fish should be. Slow and careful.", risk: "low", hrs: 3, mod: 4, win: { secrecy: 10 }, mixed: { secrecy: -2 }, loss: { safety: -10, secrecy: -6 }, fail: "A Varenian trawler spots the divers." },
+    { t: "Send the submarine", d: "In and out in one night. If it goes wrong, it goes very wrong.", risk: "high", hrs: 2, mod: 18, pm: 50, win: { secrecy: 8, capital: 6 }, mixed: { capital: -6 }, loss: { capital: -14, trust: -8 }, fail: "The submarine is detected and Varenia complains." },
+    { t: "A wind-farm survey ship", d: "A cover story with a hull: a survey licence, a crane, a very bored crew.", risk: "med", hrs: 3, mod: 0, win: { secrecy: 6, trust: 4 }, mixed: { trust: -4 }, loss: { trust: -8, secrecy: -8 }, fail: "The licence is questioned and the cover is blown." }];
   function podOdds(a) { const s = S(); return clampP(56 + a.mod + dodds() + keskMod(a.risk) + surp(a.risk) + (a.risk === "med" && s.meters.capital >= 60 ? 10 : 0) - (A.late("cable") ? 10 + A.late("cable") * 5 : 0)); }
   function cable() {
     const s = S(), c = D.SITS3.cable; let sel = null;
@@ -320,7 +320,7 @@
           const locked = a.pm && s.meters.capital < a.pm;
           return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(a.t) + '</div><p style="margin:0">' + esc(a.d) + '</p><div class="chips">' +
             (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust ' + a.pm + " (now " + s.meters.capital + "/100)</span>" :
-              A.oddsChip(podOdds(a), " chance") + '<span class="chip risk-' + a.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[a.risk] + '</span><span class="chip time">\u23f1 ' + a.hrs + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (a.risk === "med" && s.meters.capital >= 60 ? '<span class="chip risk-low">No.10 lends the licence</span>' : "") + (keskMod(a.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(a.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div></button>";
+              A.oddsChip(podOdds(a), " chance") + '<span class="chip risk-' + a.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[a.risk] + '</span><span class="chip time">\u23f1 ' + a.hrs + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (a.risk === "med" && s.meters.capital >= 60 ? '<span class="chip risk-low">No.10 lends the licence</span>' : "") + (keskMod(a.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(a.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(a.loss, a.fail)) + "</button>";
         }).join("") +
         '<div class="sticky-go"><button class="btn primary" id="go"' + (sel == null ? " disabled" : "") + ">" + (sel == null ? "Choose how" : "Go \u2014 " + esc(POD[sel].t)) + '</button></div><button class="btn ghost" id="back">Back to the brief</button>', "A pod on the line lets us hear Kesk hunting tonight: it can help a lot at the border.");
       document.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { sel = +b.getAttribute("data-i"); $("go").onclick(); }; });
@@ -330,7 +330,7 @@
         s.styles = s.styles || { low: 0, med: 0, high: 0 }; s.styles[a.risk]++;
         A.advance(a.hrs); const ch = A.apply(a[res]);
         const body = { win: "The pod is on the line by dusk. <b>From ten tonight we\u2019ll hear the Grey House calling its border posts: that helps a lot at the border.</b>", mixed: "The pod is on, but the signal is thin. We\u2019ll hear some of it: that helps at the border.", loss: "A Varenian trawler sat over the spot all afternoon. The pod never went on. We go tonight deaf." }[res];
-        A.finishCase("cable", res, null, a.t, c.head[res], ch, { win: "TAPPED", mixed: "FAINT", loss: "ABORTED" }[res], body, '<div class="kbwrap"><img class="vignette" src="' + pic(res === "loss" ? "v-loss" : "v-cabletap") + '" alt=""></div>', "The pod feeds the exfiltration.");
+        A.finishCase("cable", res, null, a.t, c.head[res], ch, { win: "TAPPED", mixed: "FAINT", loss: "PULLED OUT" }[res], body, '<div class="kbwrap"><img class="vignette" src="' + pic(res === "loss" ? "v-loss" : "v-cabletap") + '" alt=""></div>', "The pod feeds the exfiltration.");
       };
       $("back").onclick = A.briefing;
     };
@@ -352,19 +352,19 @@
     const s = S(), f = flags(), X = { stage: 0, alarms: 0, picks: [], driver: null, car: null, notes: [] };
     const STAGES = [
       { key: "signal", img: "v-signal", title: "The signal", tx: "At seven, Kessgrad time, she walks down Marshal\u2019s Boulevard. If she sees a man with a <b>green shopping bag</b> eating a chocolate bar, she knows we\u2019re coming. One look, no more.",
-        opts: [{ t: "On the dot, as SPARE KEY says", d: "Seven sharp. The watchers know the routine too.", risk: "low", mod: 0 },
-          { t: "In the market crowd, ten minutes early", d: "Harder to spot him; harder for her too.", risk: "med", mod: 4 },
-          { t: "Two passes, an hour apart", d: "Doubles her chance to see. Doubles theirs.", risk: "high", mod: 8 }], extra: function () { return s.done.york === "loss" || !s.done.york ? [["No SPARE KEY from York", -15]] : [["SPARE KEY in hand", 5]]; } },
+        opts: [{ t: "On the dot, as SPARE KEY says", d: "Seven sharp. The watchers know the routine too.", risk: "low", mod: 0, loss: { secrecy: -6 }, fail: "An alarm: the watchers know the routine." },
+          { t: "In the market crowd, ten minutes early", d: "Harder to spot him; harder for her too.", risk: "med", mod: 4, loss: { trust: -8 }, fail: "An alarm: she looks the wrong way in the crowd." },
+          { t: "Two passes, an hour apart", d: "Doubles her chance to see. Doubles theirs.", risk: "high", mod: 8, loss: { safety: -8, capital: -6 }, fail: "An alarm: the second pass is noticed." }], extra: function () { return s.done.york === "loss" || !s.done.york ? [["No SPARE KEY from York", -15]] : [["SPARE KEY in hand", 5]]; } },
       { key: "car", img: "v-border", title: "The car", tx: "Who drives, and in what? She\u2019ll be in the boot, under a picnic blanket, for three hours.", car: true },
       { key: "dog", img: "v-border", title: "The checkpoint", tx: "A guard walks an Alsatian along the queue. It slows at every boot. <b>She\u2019s holding her breath under the blanket.</b>",
-        opts: [{ t: "Crisps for the dog", d: "Cheese and onion, scattered by the back wheel. Dogs are dogs.", risk: "low", mod: 6 },
-          { t: "Chat to the guard, engine idling", d: "Warm exhaust, a British accent, a complaint about the weather.", risk: "med", mod: 2 },
-          { t: "Turn the radio up", d: "Loud pop music, a bored tourist. Bold.", risk: "high", mod: 0 },
-          { t: "Offer the tall man in a swap", d: "Kesk gets his man back, tonight, on this road. The guards are told to wave one car through.", risk: "med", mod: 32, swap: true }],
+        opts: [{ t: "Crisps for the dog", d: "Cheese and onion, scattered by the back wheel. Dogs are dogs.", risk: "low", mod: 6, loss: { secrecy: -6 }, fail: "An alarm: the dog ignores the crisps." },
+          { t: "Chat to the guard, engine idling", d: "Warm exhaust, a British accent, a complaint about the weather.", risk: "med", mod: 2, loss: { trust: -8 }, fail: "An alarm: the guard asks to see the boot." },
+          { t: "Turn the radio up", d: "Loud pop music, a bored tourist. Bold.", risk: "high", mod: 0, loss: { safety: -8, capital: -6 }, fail: "An alarm: the music draws a second guard." },
+          { t: "Offer the tall man in a swap", d: "Kesk gets his man back, tonight, on this road. The guards are told to wave one car through.", risk: "med", mod: 32, swap: true, loss: { capital: -10 }, fail: "An alarm: the guards balk at the swap." }],
         extra: function () { return f.exit === "mixed" ? [["Driver\u2019s border routine", 5]] : []; } },
       { key: "barrier", img: "v-border", title: "The barrier", tx: "One more barrier. The night shift changes at ten. Go now in the queue, or wait in a lay-by for the new shift?",
-        opts: [{ t: "Go now, with the queue", d: "Tired guards at the end of a shift. No waiting.", risk: "high", mod: 0 },
-          { t: "Wait for the shift change", d: "Fresh guards, but a calm queue. One more hour in the boot.", risk: "low", mod: 12, hrs: 1 }] }
+        opts: [{ t: "Go now, with the queue", d: "Tired guards at the end of a shift. No waiting.", risk: "high", mod: 0, loss: { safety: -8, capital: -6 }, fail: "An alarm: a tired guard checks the boot." },
+          { t: "Wait for the shift change", d: "Fresh guards, but a calm queue. One more hour in the boot.", risk: "low", mod: 12, hrs: 1, loss: { secrecy: -6 }, fail: "An alarm: the new shift asks questions." }] }
     ];
     const swapOK = function () { return f.exit === "win" && s.meters.capital >= 50; };
     const driverMod = function (k) { if (!k) return 0; const a = A.AG(k); return a.skill * 4 - s.stress[k] * 4 + (s.loyal[k] - 3) * 3 + (f.call && f.call.choice === "stand" && f.call.k === k ? 10 : 0); };
@@ -387,7 +387,7 @@
           if (o.swap && f.exit !== "win") return "";
           const locked = o.swap && !swapOK();
           return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(o.t) + '</div><p style="margin:0">' + esc(o.d) + '</p><div class="chips">' +
-            (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust 50 (now ' + s.meters.capital + "/100)</span>" : A.oddsChip(odds(o, st), " chance") + '<span class="chip risk-' + o.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[o.risk] + "</span>" + (o.hrs ? '<span class="chip time">\u23f1 +1h</span>' : "") + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div></button>";
+            (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust 50 (now ' + s.meters.capital + "/100)</span>" : A.oddsChip(odds(o, st), " chance") + '<span class="chip risk-' + o.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[o.risk] + "</span>" + (o.hrs ? '<span class="chip time">\u23f1 +1h</span>' : "") + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(o.loss, o.fail)) + "</button>";
         }).join("");
       }
       const ready = st.car ? sel && sel2 : sel != null;
@@ -406,7 +406,7 @@
         const fz = FORCE(); let ok;
         if (fz === "win") ok = true; else if (fz === "loss") ok = false; else if (fz === "mixed") ok = st.key !== "dog"; else ok = A.rnd() * 100 < p;
         A.advance(1 + (o.hrs || 0));
-        X.picks[X.stage] = ok ? "ok" : "fail"; if (!ok) X.alarms++;
+        X.picks[X.stage] = ok ? "ok" : "fail"; if (!ok) { X.alarms++; A.apply(o.loss); }
         const txt = {
           signal: ok ? "Seven o\u2019clock. A woman in a green coat glances at a man with a green bag, and buys a newspaper she doesn\u2019t read. <b>She\u2019s seen it.</b>" : "She looks right at him. So does a man in a grey raincoat across the road. <b>An alarm: Kesk\u2019s people are moving.</b>",
           dog: ok ? "The dog sniffs the boot, loses interest, and wanders off. The guard waves you on." : "The dog sits down by the boot and won\u2019t move. A second guard comes over. <b>An alarm.</b> You talk your way through, just.",

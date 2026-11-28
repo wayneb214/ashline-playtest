@@ -214,9 +214,9 @@
     let sel = null, chip = null;
     const ch = chips(), helps = swapHelps(), base = A.diff().odds + sum(helps) + (A.svc() - 50) / 4;
     const OPTS = [
-      { k: "trade", t: "Trade", d: "Give Kesk something real. Ours walks across, his walks back. Clean, and it costs us.", risk: "low", need: "chip", odds: function () { return clampP(58 + base + (chip ? chip.v : 0)); } },
-      { k: "bluff", t: "Bluff", d: "Bring an empty car and a confident face. Tell him we have more than we do.", risk: "med", odds: function () { return clampP(34 + base + Math.min(30, ch.length * 10) + keskMod("med") + surprise("med")); } },
-      { k: "rescue", t: "Rescue", d: "While everyone watches the bridge, a team takes ours from the car. Fast, and loud if it goes wrong.", risk: "high", pm: 45, odds: function () { return clampP(40 + base + keskMod("high") + surprise("high")); } }];
+      { k: "trade", t: "Trade", d: "Give Kesk something real. Ours walks across, his walks back. Clean, and it costs us.", risk: "low", need: "chip", loss: { safety: -14, capital: -6, service: -6, secrecy: -6 }, fail: "Kesk takes the chip and keeps your officer.", odds: function () { return clampP(58 + base + (chip ? chip.v : 0)); } },
+      { k: "bluff", t: "Bluff", d: "Bring an empty car and a confident face. Tell him we have more than we do.", risk: "med", loss: { safety: -8, capital: -8, trust: -8, service: -6 }, fail: "Kesk sees the empty car, drives away and tells the press.", odds: function () { return clampP(34 + base + Math.min(30, ch.length * 10) + keskMod("med") + surprise("med")); } },
+      { k: "rescue", t: "Rescue", d: "While everyone watches the bridge, a team takes ours from the car. Fast, and loud if it goes wrong.", risk: "high", pm: 45, loss: { safety: -14, capital: -16, service: -6 }, fail: "The far bank is waiting and the team pulls back.", odds: function () { return clampP(40 + base + keskMod("high") + surprise("high")); } }];
     const draw = function () {
       A.render('<div class="card dossier exfil"><div class="chead"><img src="img/h-bridge.jpg" alt="An iron bridge over a river at dawn, two cars facing each other"></div>' + A.LH + '<span class="stamp corner">DAWN</span><div class="kicker">The Vell bridge \u00b7 05:40 \u00b7 Thursday, first light</div><h2 style="margin-top:8px;padding-right:110px">The bridge at dawn</h2>' +
         "<p>Mist on the River Vell. Two cars, one at each end. In the back of Kesk\u2019s, <b>" + (who ? esc(A.AG(who).name) : "our officer") + "</b>. Kesk stands by the bonnet with a flask of coffee, as if this were a picnic.</p>" +
@@ -226,7 +226,7 @@
           const locked = (o.need === "chip" && !chip) || (o.pm && s.meters.capital < o.pm);
           return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + o.t + '</div><p style="margin:0">' + o.d + '</p><div class="chips">' +
             (locked ? '<span class="chip risk-high">' + (o.need === "chip" ? (ch.length ? "Pick something to trade first" : "Nothing to trade") : "No.10 won\u2019t sign off \u00b7 needs No.10 trust " + o.pm + " (now " + s.meters.capital + "/100)") + "</span>"
-              : A.oddsChip(o.odds(), " chance") + '<span class="chip risk-' + o.risk + '">' + RISK[o.risk] + "</span>" + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : o.k !== "trade" && surprise(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div></button>";
+              : A.oddsChip(o.odds(), " chance") + '<span class="chip risk-' + o.risk + '">' + RISK[o.risk] + "</span>" + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : o.k !== "trade" && surprise(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(o.loss, o.fail)) + "</button>";
         }).join("") +
         '<div class="sticky-go"><button class="btn primary" id="go"' + (sel == null ? " disabled" : "") + ">" + (sel == null ? "Decide" : "Walk onto the bridge") + '</button></div><button class="btn ghost" id="back">Not yet</button>', "Trading costs a chip. Bluffing works better the more you hold.");
       document.querySelectorAll("[data-chip]").forEach(function (b) { b.onclick = function () { chip = ch.filter(function (c) { return c.k === b.getAttribute("data-chip"); })[0]; draw(); }; });
@@ -240,9 +240,8 @@
       const p = o.odds(), res = roll(p);
       s.styles = s.styles || { low: 0, med: 0, high: 0 }; s.styles[o.risk]++;
       s.swapHow = o.k; A.advance(24);
-      let delta = { win: { safety: 12, service: 8, capital: 6 }, mixed: { safety: 4, capital: -4 }, loss: { safety: -14, capital: -10, service: -6 } }[res];
-      if (o.k === "trade") { s.chipUsed = chip.k; delta = Object.assign({}, delta); delta.secrecy = (delta.secrecy || 0) - 6; }
-      if (o.k === "rescue" && res === "loss") { delta = Object.assign({}, delta); delta.capital -= 6; }
+      let delta = res === "loss" ? o.loss : { win: { safety: 12, service: 8, capital: 6 }, mixed: { safety: 4, capital: -4 } }[res];
+      if (o.k === "trade") { s.chipUsed = chip.k; if (res !== "loss") { delta = Object.assign({}, delta); delta.secrecy = (delta.secrecy || 0) - 6; } }
       const c = A.apply(delta), n = who ? A.first(who) : "our officer";
       if (who && res !== "loss") { delete s.used[who]; s.loyal[who] = A.clamp5(s.loyal[who] + 1); s.stress[who] = A.clamp5(s.stress[who] + 1); VO("op_" + who + "_freed", 900); }
       if (window.FUN && res === "win") FUN.unlock("bridge");
@@ -391,9 +390,9 @@
   }
   // Batch P: the Downing Street choices and odds at module level, so the balance test can sweep them
   const SD_OPTS = [
-    { k: "quiet", t: "Have him put on the morning plane", d: "Quietly declared unwelcome. No arrest, no cameras. He goes home, and he knows we won.", risk: "low", mod: 10 },
-    { k: "turn", t: "Offer him a deal: work for us", d: "The boldest thing you will ever say to a man. If he says yes, the Grey House is ours.", risk: "high", mod: -10 },
-    { k: "public", t: "Arrest him on the steps of No.10", d: "Cameras, handcuffs, a show for the House. Hale gets her headline.", risk: "med", mod: 0, pm: 35 }]; // Batch P: was 40
+    { k: "quiet", t: "Have him put on the morning plane", d: "Quietly declared unwelcome. No arrest, no cameras. He goes home, and he knows we won.", risk: "low", mod: 10, loss: { capital: -14, secrecy: -4 }, fail: "He refuses the letter and his embassy calls it an outrage." },
+    { k: "turn", t: "Offer him a deal: work for us", d: "The boldest thing you will ever say to a man. If he says yes, the Grey House is ours.", risk: "high", mod: -10, loss: { capital: -8, secrecy: -16 }, fail: "He laughs, then tells his embassy everything you offered." },
+    { k: "public", t: "Arrest him on the steps of No.10", d: "Cameras, handcuffs, a show for the House. Hale gets her headline.", risk: "med", mod: 0, pm: 35, loss: { capital: -12, trust: -10 }, fail: "He walks free within the hour and it is on every front page." }]; // Batch P: was 40
   function sdOdds(o) { const s = S(); return clampP(SD_BASE + o.mod + surprise(o.risk) + A.diff().odds + (A.weekTight ? A.weekTight() : 0) + ({ win: 14, mixed: 4, loss: -12 }[s.done.chase] || 0) + (s.done.find === "win" ? 6 : 0) + (A.score(s.meters.capital) - 50) / 3 + keskMod(o.risk)); }
   function showdown() {
     const s = S(); let sel = null, fired = false;
@@ -403,7 +402,7 @@
       A.render('<figure class="no10 d2fig"><img src="' + pic("no10") + '" alt="The study at Number 10"><figcaption>10 Downing Street \u00b7 ' + A.hh(s.hour) + '</figcaption></figure><div class="card dossier">' + A.LH + '<span class="stamp corner">NO.10</span><div class="kicker">Day 6 \u00b7 the last file</div><h2 style="margin-top:8px;padding-right:110px">Downing Street</h2>' +
         "<p>Kesk is in the waiting room at Number 10, with a trade minister\u2019s appointment and a tractor brochure. Hale is in the study next door. She turns to you. <b>\u201cWell, C? He\u2019s in my house.\u201d</b></p></div>" +
         (window.VOICE && fav() ? (VOICE.once("ash_showdown_clue"), "") : "") + A.ash(showdownClue(), !!fav()) +
-        OPTS.map(function (o, i) { const locked = o.pm && s.meters.capital < o.pm; return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + o.t + '</div><p style="margin:0">' + o.d + '</p><div class="chips">' + (locked ? '<span class="chip risk-high">Hale won\u2019t risk it \u00b7 needs No.10 trust ' + o.pm + " (you have " + A.score(s.meters.capital) + ")</span>" : (s.diff === "hard" ? '<span class="chip odds">Risk: ' + A.riskTag(A.riskLevel(odds(o))) + "</span>" : A.oddsChip(odds(o), " chance")) + '<span class="chip risk-' + o.risk + '">' + RISK[o.risk] + "</span>" + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surprise(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div></button>"; }).join("") +
+        OPTS.map(function (o, i) { const locked = o.pm && s.meters.capital < o.pm; return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + o.t + '</div><p style="margin:0">' + o.d + '</p><div class="chips">' + (locked ? '<span class="chip risk-high">Hale won\u2019t risk it \u00b7 needs No.10 trust ' + o.pm + " (you have " + A.score(s.meters.capital) + ")</span>" : (s.diff === "hard" ? '<span class="chip odds">Risk: ' + A.riskTag(A.riskLevel(odds(o))) + "</span>" : A.oddsChip(odds(o), " chance")) + '<span class="chip risk-' + o.risk + '">' + RISK[o.risk] + "</span>" + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surprise(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(o.loss, o.fail)) + "</button>"; }).join("") +
         '<div class="sticky-go"><button class="btn primary" id="go"' + (sel == null ? " disabled" : "") + '>' + (sel == null ? "Decide" : "Open the door") + "</button></div>", "Everything from the last six days counts here.");
       document.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { sel = +b.getAttribute("data-i"); draw(); }; });
       $("go").onclick = function () {
@@ -411,7 +410,7 @@
         if (s.done.showdown || fired || sel == null) return; fired = true; this.disabled = true;
         const o = OPTS[sel], p = odds(o), res = roll(p); s.showHow = o.k; A.advance(1);
         s.styles = s.styles || { low: 0, med: 0, high: 0 }; s.styles[o.risk]++;
-        const c = A.apply({ win: { capital: 12, secrecy: 8 }, mixed: { capital: -2 }, loss: { capital: -14, secrecy: -10 } }[res]);
+        const c = A.apply(res === "loss" ? o.loss : { win: { capital: 12, secrecy: 8 }, mixed: { capital: -2 } }[res]);
         VO("kesk_d6_final", 600);
         const body = {
           quiet: { win: "Kesk reads the letter, folds it, and smiles. <b>\u201cWell played, C. Or nearly.\u201d</b> He is on the seven o\u2019clock plane, with his brochure.", mixed: "He goes, but slowly, and he gives an interview at the airport. Nothing in it is true. All of it is printed.", loss: "He refuses the letter. His embassy calls it an outrage, and by midnight the Foreign Secretary agrees with them." },

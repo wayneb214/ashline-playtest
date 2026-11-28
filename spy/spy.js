@@ -18,7 +18,8 @@
   try { localStorage.removeItem("albion-textsize"); } catch (e) {}
   const DAY1 = "albion-day1-start", SAVE = "albion-save-v1", DAY2 = "albion-day2-start", DAY3 = "albion-day3-start", DAYK = { 1: DAY1, 2: DAY2, 3: DAY3, 4: "albion-day4-start", 5: "albion-day5-start", 6: "albion-day6-start" }, TIPS_DONE = "albion-tips-done";
   const FAST = /[?&]fast=1/.test(location.search);
-  const HRS = { low: 4, med: 3, high: 2 };
+  const HRS = { low: 4, med: 3, high: 2 }; // a plan's pace is its style: Careful 4h, Measured 3h, Bold 2h
+  const PLAN_FIT = 5;
   const EXPIRE = 3; // hours after the deadline before a case is lost for good
   const PENALTY = { defector: { capital: -8, secrecy: -4 }, mole: { secrecy: -12 }, leak: { trust: -10, safety: -8 }, sabotage: { trust: -14, safety: -6 },
     courier: { secrecy: -6 }, safehouse: { safety: -8 }, mole2: { secrecy: -8 }, exit: { trust: -14, capital: -10 },
@@ -764,8 +765,8 @@
   const LESSONS = {
     leak: { n: 1, agent: "Each officer has <b>one strength</b>. Send the one marked \u2713 for this job. Tap <b>File</b> to see the rest.",
       agentFile: "Each officer has <b>one strength</b>. Open their <b>File</b> and read the first line, then match it to what the case needs.",
-      approach: "Plans show their <b>odds</b> and how many <b>hours</b> they take. Your officer\u2019s favourite is starred.",
-      approachBand: "Plans show a <b>rough chance</b> \u2014 long shot, even, or a good chance \u2014 and how many <b>hours</b> they take. Your officer\u2019s favourite is starred." },
+      approach: "Each plan shows its <b>odds</b>, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send.",
+      approachBand: "Each plan shows a <b>rough chance</b>, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send." },
     defector: { n: 2, agent: "Officers come back tired. Whoever you send now can\u2019t go out again today, so think ahead.", approach: "<b>Careful</b> plans take longer but are safer. <b>Bold</b> ones are quick and can backfire. Watch the deadline." },
     mole: { n: 3, accuse: "One of your officers is the mole. Open each <b>File</b> and compare it with the clue. The porter\u2019s sighting helps too." },
     sabotage: { n: 4, judge: "Two reports disagree. Choose the one you believe. If you\u2019re wrong, the odds collapse.", agent: "Last lesson: <b>Service</b> is your officers\u2019 health and loyalty. A strong Service lifts every plan\u2019s odds." }
@@ -775,10 +776,11 @@
     const L = S.day === 1 && PREFS.get("tips") && LESSONS[id]; if (!L || !L[step]) return "";
     // Standard has no tick, so the first lesson teaches file-matching and must not
     // play the old "send the one with the tick" recording, which would contradict the screen.
+    // The plan lesson has no recording: the screen it described (a dial, a slider) is gone.
     const fileTeach = id === "leak" && step === "agent" && !showFitMark() && L.agentFile;
-    const bandTeach = id === "leak" && step === "approach" && !showExactPlan() && L.approachBand;
-    const copy = fileTeach ? L.agentFile : bandTeach ? L.approachBand : L[step];
-    const vid = "tut_" + id + "_" + step, V = !(fileTeach || bandTeach) && window.VOICE && VOICE.lines[vid];
+    const planTeach = id === "leak" && step === "approach" && (showExactPlan() ? L.approach : L.approachBand);
+    const copy = fileTeach || planTeach || L[step];
+    const vid = "tut_" + id + "_" + step, V = !(fileTeach || planTeach) && window.VOICE && VOICE.lines[vid];
     S.tutHeard = S.tutHeard || {};
     if (V && !S.tutHeard[vid]) {
       S.tutHeard[vid] = 1; let tries = 0;
@@ -879,7 +881,7 @@
   // the odds, with the reasons a player can see. The mole's quiet sabotage is folded into the base, unseen.
   function oddsParts(id, k, a, kitId) {
     const ag = AG(k), P = [], add = function (lab, v) { v = Math.round(v); if (v) P.push([lab, v]); };
-    let base = 30 + ag.skill * 6 + a.mod + ag.cover * 2 + diff().odds + (S.day === 1 ? 6 : 0);
+    let base = 30 + ag.skill * 6 + a.mod + ag.cover * 2 + diff().odds + (S.day === 1 ? 6 : 0) + PLAN_FIT; // every plan is played the way it reads (the old "how exactly" verb always fit: +5)
     if (k === S.mole && S.accused !== S.mole) base -= 10;
     if (ag.good.indexOf(id) >= 0) add("Right for the job", 12);
     traitsOf(k).forEach(function (t) { if (t.v && (t.all || (t.risk && t.risk === a.risk) || (t.cases && t.cases.indexOf(id) >= 0))) add(t.n, t.v); });
@@ -899,7 +901,6 @@
     // without touching Day 1 or Easy/Hard spacing.
     if (S.diff === "standard" && S.day >= 5) add("The week tightens", -8);
     if (flyOn()) add("The team\u2019s flying", 5);
-    if (window.OPS) OPS.parts(id, k, a, add);
     let o = base + P.reduce(function (t, p) { return t + p[1]; }, 0);
     if (id === "sabotage") { if (S.belief === "split") { add("Split teams", -12); o -= 12; } else if (S.belief !== D.TRUTH) { const cap = Math.min(o, 12); add("Wrong site", cap - o); o = cap; } }
     return { odds: Math.max(5, Math.min(92, Math.round(o))), base: Math.round(base), parts: P };
@@ -953,7 +954,7 @@
   }
   function lockOf(a) { if (a.needs && !(S.unlocked || {})[a.needs]) return "needs"; if (a.pm && S.meters.capital < a.pm) return "pm"; if (a.risk === "high" && svcLow()) return "svc"; return ""; }
   const morale = function (k) { const l = S.loyal[k]; return l >= 5 ? "Loyal" : l >= 3 ? "Steady" : l >= 2 ? "Wavering" : "Bitter"; };
-  function hoursFor(k, a, kitId) { return Math.max(1, HRS[a.risk] - (AG(k).quirk === "quick" ? 1 : 0) + (kitId ? D.KIT[kitId].hours || 0 : 0) + (window.OPS && OPS.hours ? OPS.hours() : 0)); }
+  function hoursFor(k, a, kitId) { return Math.max(1, HRS[a.risk] - (AG(k).quirk === "quick" ? 1 : 0) + (kitId ? D.KIT[kitId].hours || 0 : 0)); }
 
   // one officer: face, name, one clear strength. The stat bars live in their file (tap File).
   function strengthOf(k) { const a = AG(k); return a.strength || a.quirkTxt || a.role; }
@@ -964,29 +965,41 @@
   }
   // trait badges: three per officer, at a glance
   function badges(k) { return '<div class="badges">' + traitsOf(k).map(function (t) { return '<span class="badge' + (t.v < 0 ? " neg" : "") + (t.grown ? " grown" : "") + '" title="' + esc(t.tx) + '">' + esc(t.n) + "</span>"; }).join("") + "</div>"; }
-  // the odds dial: a brass gauge, the needle at the odds, the reasons underneath
-  function dial(r, label, brief) {
-    // On Standard, both the officer-pick preview and the plan-picker dial use a coarse
-    // word band, not an exact %, so shopping the dial cannot rank officers or plans.
+  // the odds dial: a brass gauge on the officer-pick screen. Drag a file over the case and the needle swings.
+  function dial(r, label) {
+    // On Standard the preview uses a coarse word band, not an exact %, so shopping the dial cannot rank officers.
     // The needle sits at the band's midpoint. Easy and Hard keep the exact number.
-    const coarse = r && (brief ? previewCoarse() : !showExactPlan());
+    const coarse = r && previewCoarse();
     const v = r ? (coarse ? bandMid(r.odds) : r.odds) : 0, ang = -90 + v * 1.8;
-    // QA round 4: the dial's lines add up to its number: where the officer and plan start, the four biggest reasons, the
-    // rest in one line, and the 5-92% limit if it bit
-    const dl = function (v, t, cls) { return '<span class="' + (cls || (v > 0 ? "up" : "down")) + '">' + (v > 0 ? "+" : "\u2212") + Math.abs(v) + " " + esc(t) + "</span>"; };
-    const srt = r ? r.parts.slice().sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]); }) : [], rest = srt.slice(4).reduce(function (t, p) { return t + p[1]; }, 0);
-    const lim = r ? r.odds - r.base - srt.reduce(function (t, p) { return t + p[1]; }, 0) : 0;
-    // (the officer-pick preview while a file is pressed stays at the four reasons: a taller dial there moved the files mid-tap)
-    const reasons = coarse ? '<span class="mute">' + (brief ? "Read their file, then decide." : "A rough chance, not an exact figure.") + '</span>' : r ? (brief ? "" : '<span class="dnote">' + r.base + " officer and plan</span>") + srt.slice(0, 4).map(function (p) { return dl(p[1], p[0]); }).join("") + (!brief && rest ? dl(rest, "other things", "dnote") : "") + (!brief && lim ? dl(lim, (lim < 0 ? "the 92%" : "the 5%") + " limit", "dnote") : "") : '<span class="mute">' + (label || "Drag an officer onto the case") + "</span>";
+    const dl = function (v, t) { return '<span class="' + (v > 0 ? "up" : "down") + '">' + (v > 0 ? "+" : "\u2212") + Math.abs(v) + " " + esc(t) + "</span>"; };
+    const srt = r ? r.parts.slice().sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]); }) : [];
+    const reasons = coarse ? '<span class="mute">Read their file, then decide.</span>' : r ? srt.slice(0, 4).map(function (p) { return dl(p[1], p[0]); }).join("") : '<span class="mute">' + (label || "Drag an officer onto the case") + "</span>";
     const shown = !r ? "\u2014" : coarse ? previewBand(r.odds) : (r.odds + "%");
     return '<div class="dial" id="dial" aria-live="polite"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 62 A50 50 0 0 1 110 62" class="arc"/><path d="M10 62 A50 50 0 0 1 35 18.7" class="arc bad"/><path d="M85 18.7 A50 50 0 0 1 110 62" class="arc good"/><g class="needle" style="transform:rotate(' + ang + 'deg)"><line x1="60" y1="62" x2="60" y2="18"/></g><circle cx="60" cy="62" r="5" class="hub"/></svg>' +
       '<div class="dv"><b id="dialv">' + shown + '</b><small>odds of success</small></div><div class="reasons" id="dialr">' + reasons + "</div></div>";
+  }
+  // "If it fails: ..." on a plan card: the plan's own clause, then the gauges that failure really moves. The numbers come from
+  // shape(), the same function apply() uses, so the words follow the difficulty and the kit (Easy bruises less, a soft kit halves it).
+  function failMeters(loss, kitId) {
+    let d = loss || {};
+    if (kitId && D.KIT[kitId] && D.KIT[kitId].soft) { const h = {}; Object.keys(d).forEach(function (m) { h[m] = Math.round(d[m] / 2); }); d = h; }
+    const sh = shape(d), by = { heavy: [], drop: [], dip: [] };
+    [["capital", "No.10 trust"], ["service", "Service"], ["mood", "public mood"]].forEach(function (m) {
+      const v = -(sh[m[0]] || 0); if (v < 3) return;
+      by[v >= 12 ? "heavy" : v >= 6 ? "drop" : "dip"].push(m[1]);
+    });
+    const say = function (names, one, many) { if (!names.length) return ""; const s = (names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join(" and ")) + " " + (names.length > 1 ? many : one) + "."; return s.charAt(0).toUpperCase() + s.slice(1); };
+    return [say(by.heavy, "takes a heavy hit", "take a heavy hit"), say(by.drop, "drops", "drop"), say(by.dip, "dips", "dip")].filter(Boolean);
+  }
+  function failLine(loss, clause, kitId) {
+    const m = failMeters(loss, kitId);
+    return '<p class="iffail"><b>If it fails:</b> ' + esc(clause) + (m.length ? " " + m.join(" ") : "") + "</p>";
   }
   // the needle swings from where it was (with a little overshoot), the number counts, the reasons fade in
   function setDial(r, label) {
     const d = $("dial"); if (!d) return;
     const og = d.querySelector(".needle"), from = og ? og.style.transform : "", v0 = parseInt(($("dialv") || {}).textContent, 10);
-    d.outerHTML = dial(r, label, true); // the officer-pick preview
+    d.outerHTML = dial(r, label); // the officer-pick preview
     const n = document.querySelector("#dial .needle"); if (!n) return;
     const to = n.style.transform, v1 = r ? r.odds : NaN;
     if (from && from !== to && !FEEL.reduce) { n.style.transition = "none"; n.style.transform = from; void n.getBoundingClientRect(); n.style.transition = ""; requestAnimationFrame(function () { n.style.transform = to; }); }
@@ -1082,41 +1095,42 @@
     if (!L.length) return "";
     return '<p class="closewarn" role="note">\u23f1 This plan runs until ' + hh(ends) + ". " + L.map(function (x) { return "<b>" + esc(S.day === 2 ? window.AH2.titleOf(x) : CASES()[x].title) + "</b> closes at " + hh(dueOf(x) + EXPIRE); }).join(" and ") + (L.length > 1 ? "; they" : "; it") + " would count as lost.</p>";
   }
+  // The plan screen: three plan cards and nothing else. Tap a card to choose it and a Send button opens under it.
+  // Standard starts with nothing chosen (the star is flavour, not a default); Easy and Hard start on the officer's own pick.
   function approach(id, k) {
     const s = CASES()[id];
-    let sel = recIdx(id, k), kit = null, kitOpen = false, drawn = false;
-    if (window.OPS && OPS.reset) OPS.reset(id, k);
-    if (sel < 0) sel = s.approaches.findIndex(function (a) { return !lockOf(a); });
+    let sel = showExactPlan() ? recIdx(id, k) : -1, kit = null, kitOpen = false, drawn = false;
+    if (showExactPlan() && sel < 0) sel = s.approaches.findIndex(function (a) { return !lockOf(a); });
     const draw = function () {
-      const rec = recIdx(id, k);
+      const rec = recIdx(id, k), fails = (D.FAILS || {})[id] || [];
       const opts = s.approaches.map(function (a, i) {
-        const lk = lockOf(a), locked = !!lk;
+        const lk = lockOf(a), locked = !!lk, on = sel === i && !locked;
         const h = hoursFor(k, a, kit), ends = Math.min(24, S.hour + h);
-        return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(a.t) + '</div><p style="margin:0">' + esc(a.d) + "</p>" +
+        const card = '<button class="card appr' + (on ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : ' aria-pressed="' + on + '"') + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(a.t) + '</div><p style="margin:0">' + esc(a.d) + "</p>" +
           (lk === "pm" ? '<div class="chips"><span class="chip risk-high">Needs No.10 trust ' + a.pm + " (now " + S.meters.capital + "/100)</span></div>" :
             lk === "svc" ? '<div class="chips"><span class="chip risk-high svclock">Won\u2019t go \u00b7 Service ' + svc() + "/100, needs " + SVC_LOW + '</span></div><div class="refuse">' + esc(first(k)) + ": \u201c" + REFUSE + "\u201d</div>" : locked ? '<div class="lockwhy">' + lockHint(a) + "</div>" :
-            '<div class="chips">' + oddsChip(oddsFor(id, k, a, kit)) + '<span class="chip time' + (ends > dueOf(id) ? " over" : "") + '">\u23f1 ' + h + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (flyOn() ? '<span class="chip fly">The team\u2019s flying</span>' : "") + (i === rec ? '<span class="chip rec">\u2605 ' + first(k) + "\u2019s pick</span>" : sel === i ? '<span class="chip risk-high">Overrules ' + first(k) + "</span>" : "") + (S.day === 3 ? window.AH3.chips(id, k, a) : "") + "</div>") + "</button>";
+            '<div class="chips">' + oddsChip(oddsFor(id, k, a, kit)) + '<span class="chip time' + (ends > dueOf(id) ? " over" : "") + '">\u23f1 ' + h + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (flyOn() ? '<span class="chip fly">The team\u2019s flying</span>' : "") + (i === rec ? '<span class="chip rec">\u2605 ' + first(k) + "\u2019s pick</span>" : on ? '<span class="chip risk-high">Overrules ' + first(k) + "</span>" : "") + (S.day === 3 ? window.AH3.chips(id, k, a) : "") + "</div>" + failLine(a.loss, fails[i] || "Nothing goes to plan.", kit)) + "</button>";
+        const send = on ? closeWarn(id, ends) + '<button type="button" class="btn primary sendbtn" id="go">Send ' + esc(first(k)) + "</button>" : "";
+        return '<div class="plan' + (on ? " open" : "") + '">' + card + send + "</div>";
       }).join("");
       const kits = Object.keys(D.KIT).map(function (key) {
         const n = S.kit[key] || 0, on = kit === key;
         return '<button class="kit' + (on ? " on" : "") + '" data-kit="' + key + '"' + (n ? "" : " disabled") + '><span class="ki">' + D.KIT[key].icon + '</span><span class="kn">' + D.KIT[key].name + '</span><span class="kt">' + D.KIT[key].txt + '</span><span class="ks">' + (on ? "Packed" : "\u00d7" + n) + "</span></button>";
       }).join("");
       const kitRow = S.day === 1 ? "" : '<button type="button" class="kittoggle" id="kitt" aria-expanded="' + kitOpen + '">\ud83e\uddf3 Kit: ' + (kit ? D.KIT[kit].name : "none packed") + ' <span>' + (kitOpen ? "Hide" : "Pack one") + "</span></button>" + (kitOpen ? '<div class="kits">' + kits + "</div>" : "");
-      const a0 = s.approaches[sel];
       render('<div data-screen="approach"><div class="ash-note card slimnote">' + face(k) + '<div class="note"><div class="who">' + esc(AG(k).name) + " " + condChip(k, "inline") + '</div><span class="tx">' + (S.stress[k] >= 4 ? "I can do it, C. Just not the loud way. I\u2019m running on empty." : rec >= 0 ? "If it were me, I\u2019d go with \u2018" + esc(s.approaches[rec].t) + "\u2019." : "How do you want it played?") + "</span></div></div>" + lesson(id, "approach") +
-        '<h3 class="question">How do they play it?</h3>' + opts + (S.day === 2 && window.AH2 && AH2.boardThen && s.approaches.some(function (a) { return lockOf(a) === "needs" && canUnlock(a); }) ? '<button type="button" class="btn ghost" id="toboard">\ud83d\udccc Open the evidence board</button>' : "") + kitRow + (window.OPS ? OPS.controls(id, k, a0) : "") + dial(oddsParts(id, k, a0, kit)) +
-        closeWarn(id, Math.min(24, S.hour + hoursFor(k, a0, kit))) + '<div class="sticky-go"><button class="btn primary sendbtn" id="go">Send ' + esc(first(k)) + " \u00b7 " + esc(a0.t) + '</button></div><button class="linkbtn" id="back">Send someone else</button></div>',
-        showExactPlan() ? "Pick a plan. The dial shows the odds, and why." : "Pick a plan. The dial shows a rough chance.", drawn);
+        '<h3 class="question">How do they play it?</h3>' + kitRow + opts + (S.day === 2 && window.AH2 && AH2.boardThen && s.approaches.some(function (a) { return lockOf(a) === "needs" && canUnlock(a); }) ? '<button type="button" class="btn ghost" id="toboard">\ud83d\udccc Open the evidence board</button>' : "") +
+        '<button class="linkbtn" id="back">Send someone else</button></div>',
+        S.day === 1 ? "Tap a plan, then Send." : "", drawn);
       if (!drawn && window.VOICE && s.approaches.some(function (x) { return lockOf(x) === "svc"; })) setTimeout(function () { VOICE.caption(AG(k).code || first(k), REFUSE); }, 300);
       drawn = true;
-      document.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { sel = +b.getAttribute("data-i"); draw(); }; });
+      document.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { sel = +b.getAttribute("data-i"); draw(); const g = $("go"); if (g && g.scrollIntoView) g.scrollIntoView({ block: "nearest" }); }; });
       if ($("toboard")) $("toboard").onclick = function () { AH2.boardThen(function () { approach(id, k); }); };
       document.querySelectorAll("[data-kit]").forEach(function (b) { b.onclick = function () { const key = b.getAttribute("data-kit"); kit = kit === key ? null : key; draw(); }; });
       if ($("kitt")) $("kitt").onclick = function () { kitOpen = !kitOpen; draw(); };
-      if (window.OPS) OPS.bind(draw);
-      $("go").onclick = function () { const g = $("go"); if (g.disabled) return; g.disabled = true; if (window.VOICE) VOICE.play("op_" + k + "_send" + (1 + Math.floor(rnd() * 3))); FEEL.slam("APPROVED", null, function () { (window.OPS ? OPS.run : resolve)(id, k, s.approaches[sel], kit); }); };
+      if ($("go")) $("go").onclick = function () { const g = $("go"); if (g.disabled) return; g.disabled = true; if (window.VOICE) VOICE.play("op_" + k + "_send" + (1 + Math.floor(rnd() * 3))); FEEL.slam("APPROVED", null, function () { (window.OPS ? OPS.run : resolve)(id, k, s.approaches[sel], kit); }); };
       $("back").onclick = function () { pickAgent(id); };
-      MENU.coach("dial", showExactPlan() ? "The <b>odds dial</b> shows your chance and the biggest reasons. Change the plan and watch it move." : "The dial shows a <b>rough chance</b>: long shot, even, or a good chance. Change the plan and watch it move.");
+      MENU.coach("plans", showExactPlan() ? "Each plan shows its <b>odds</b>, its hours, and what happens <b>if it fails</b>. Tap one, then Send." : "Each plan shows a <b>rough chance</b>, its hours, and what happens <b>if it fails</b>. Tap one, then Send.");
     };
     draw();
   }
@@ -1146,7 +1160,7 @@
   // the painted vignette for an outcome: case-specific art on success, otherwise by result
   function vignette(id, res) { const art = CASES()[id].art; return '<div class="kbwrap"><img class="vignette" src="' + pic(art && res !== "loss" ? art : "v-" + res) + '" alt=""></div>'; }
 
-  // Batch M: Hold and Abort result cards say what the call itself cost and how the top bar moved, from the values applied
+  // Batch M: Hold and Pull out result cards say what the call itself cost and how the top bar moved, from the values applied
   // Batch O: on Hard the live-op call and its result show no percentage (the same way Hard hides Ash's default).
   // panel 6 v9 (Wayne): the odds words are gone; the whole game shows risk as the same 5 dots (below), on every mode's live-op
   // line and Hold/Push buttons, and on Hard's plan cards and results. Exact percentages stay where they already showed.
@@ -1272,7 +1286,7 @@
   function resolve(id, k, a, kitId, op) {
     if (S.done[id]) return; // a case closes once: a second tap while the result is showing changes nothing
     op = op || {};
-    const t0 = score(S.meters.capital), v0 = svc(), mor0 = svcMor(); // Batch M: the top bar before this case, for the Hold/Abort result line
+    const t0 = score(S.meters.capital), v0 = svc(), mor0 = svcMor(); // Batch M: the top bar before this case, for the Hold/Pull out result line
     const cc = op.push ? "push" : op.hold ? "hold" : op.abort ? "abort" : null, trapOn = !!op.trap && (op.push || op.hold);
     // on a trap: cut and capped (opmodel.js); trapMod is what the trap actually took off, so the card's sums add up
     // panel 6 v2: the chance comes from opmodel.js, exactly as the buttons said; op.mod becomes what the call itself changed
@@ -1297,7 +1311,7 @@
     const planStress = kitD.calm || (AG(k).quirk === "steady" && a.risk === "high") ? 0 : a.stress;
     // what the radio call does to the officer (opmodel.js). No call (a case resolved straight off): the old rules.
     const O = cc ? OPM.officer(cc, res, !!op.trap) : { stress: 0, lossStress: 1, plan: true, loyal: 0, wound: true, signOff: true, tired: false };
-    // Batch M: an abort is a clean exit, as the button says: no wound and no stress. op-balance: and +1 loyalty for having their back
+    // Batch M: a pull-out is a clean exit, as the button says: no wound and no stress. op-balance: and +1 loyalty for having their back
     if (!op.abort) S.stress[k] = clamp5(S.stress[k] + (O.plan ? planStress : 0) + O.stress + (res === "loss" && !kitD.soft && !wrongSite ? O.lossStress : res === "win" ? -1 : 0));
     if (!op.abort) S.loyal[k] = clamp5(S.loyal[k] + (res === "loss" ? -1 : res === "win" && a.risk === "low" ? 1 : 0) - (over ? 1 : 0) - (worked ? 1 : 0));
     else S.loyal[k] = clamp5(S.loyal[k] + O.loyal);
@@ -1984,7 +1998,7 @@
   // shared with day2.js
   window.AH = { echoFate: echoFate, caseReadout: caseReadout, HEADS: HEADS, D: D, $: $, esc: esc, pic: pic, rnd: function () { return rnd(); }, S: function () { return S; }, hh: hh, LH: LH, dueOf: dueOf, late: late, AG: AG, first: first,
     render: render, ash: ash, tip: tip, face: face, condOf: condOf, meters: meters, ticker: ticker, liveHead: liveHead, save: save, advance: advance, apply: apply, deltas: deltas, headline: headline,
-    opLoss: opLoss, opGain: opGain, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
+    opLoss: opLoss, opGain: opGain, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, failLine: failLine, failMeters: failMeters, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
 
   fresh();
   if (/[?&]trailer=1/.test(location.search)) CINE.trailer();
