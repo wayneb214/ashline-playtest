@@ -263,6 +263,11 @@
     { key: "market", t: "Borough Market", d: "He cuts through the market crowd. A watcher could lose him behind a cheese stall.", best: "macrae", img: "tail-street" },
     { key: "river", t: "The river bus", d: "He boards at Bankside. Someone has to be on that boat, or on the next pier first.", best: "hartley", img: "v-london" },
     { key: "street", t: "The last streets to Whitehall", d: "Three corners from Downing Street. It has to be you, C: Kesk knows every face but yours.", c: true, img: "tail-street" }];
+  // On Standard the tick would name who to send. A skill clue on the leg, matched
+  // against the officer's file, keeps the choice fair. Easy and Hard keep the tick.
+  function groundClue(leg) {
+    return { pryce: "This stretch favours someone who can watch unseen.", macrae: "This stretch favours someone who runs people.", hartley: "This stretch favours someone who leads in the field." }[leg && leg.best] || "";
+  }
   function chase() {
     const s = S(), X = { leg: 0, score: 0, used: {}, notes: [], call: false };
     const people = function () { return s.roster.filter(function (k) { return !(s.heldAway && k === s.held); }).slice(0, 3); };
@@ -278,9 +283,11 @@
       const free = people().filter(function (k) { return !X.used[k]; });
       let sel = null;
       const draw = function () {
-        A.render('<div class="step x4">' + LEGS.map(function (z, j) { return '<i class="' + (j <= X.leg ? "on" : "") + '"></i>'; }).join("") + '</div><div class="card dossier exfil"><div class="chead"><img src="img/h-london.jpg" alt=""></div>' + A.LH + '<span class="stamp corner">LEG ' + (X.leg + 1) + '</span><div class="kicker">Across London \u00b7 ' + A.hh(s.hour) + '</div><h2 style="margin-top:8px;padding-right:110px">' + leg.t + "</h2><p>" + leg.d + "</p></div>" +
+        const std = s.diff === "standard", clue = std ? groundClue(leg) : "";
+        A.render('<div class="step x4">' + LEGS.map(function (z, j) { return '<i class="' + (j <= X.leg ? "on" : "") + '"></i>'; }).join("") + '</div><div class="card dossier exfil"><div class="chead"><img src="img/h-london.jpg" alt=""></div>' + A.LH + '<span class="stamp corner">LEG ' + (X.leg + 1) + '</span><div class="kicker">Across London \u00b7 ' + A.hh(s.hour) + '</div><h2 style="margin-top:8px;padding-right:110px">' + leg.t + "</h2><p>" + leg.d + "</p>" + (clue ? "<p>" + clue + "</p>" : "") + "</div>" +
           '<div class="kicker" data-avoid style="margin:6px 0">Who takes this leg? Each person runs once.</div><div class="agents">' + free.map(function (k) {
-            return A.agentCard(k, '<div class="fit' + (leg.best === k ? "" : " meh") + '">' + A.chanceTx(legOdds(leg, k)) + " to keep him in sight " + A.riskTag(A.riskLevel(legOdds(leg, k))) + (leg.best === k ? " \u00b7 \u2713 their kind of ground" : "") + "</div>", sel === k, false, "data-p");
+            const extra = std ? "" : '<div class="fit' + (leg.best === k ? "" : " meh") + '">' + A.chanceTx(legOdds(leg, k)) + " to keep him in sight " + A.riskTag(A.riskLevel(legOdds(leg, k))) + (leg.best === k ? " \u00b7 \u2713 their kind of ground" : "") + "</div>";
+            return A.agentCard(k, extra, sel === k, false, "data-p");
           }).join("") + (free.length ? "" : '<button class="card appr' + (sel === "ash" ? " sel" : "") + '" data-p="ash"><div class="t">Ash goes herself</div><p style="margin:0">' + A.chanceTx(legOdds(leg, "ash")) + " " + A.riskTag(A.riskLevel(legOdds(leg, "ash"))) + " \u00b7 Ash hasn\u2019t run for a bus since 1987.</p></button>") + "</div>" +
           '<div class="sticky-go"><button class="btn primary" id="go"' + (sel ? "" : " disabled") + ">" + (sel ? "Go" : "Choose who") + "</button></div>", "Put each person on the ground that suits them.");
         document.querySelectorAll("[data-p]").forEach(function (b) { b.onclick = function () { sel = b.getAttribute("data-p"); draw(); }; });

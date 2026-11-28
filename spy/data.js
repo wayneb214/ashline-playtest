@@ -89,7 +89,7 @@ window.AH_DATA = (function () {
   // first-run tips (shown once each, can be switched off)
   const TIPS = {
     briefing: "Each folder is a case. Its deadline is on the right. Tap one to start.",
-    agent: "Pick who goes. Green \u2713 means the right person. High stress or low loyalty means more mistakes.",
+    agent: "Pick who goes. Read their file: each has a strength. High stress or low loyalty means more mistakes.",
     approach: "Careful plans take longer but are safer. You can add one item from the kit locker to help.",
     judge: "Two reports disagree. Pick the one you believe. Being wrong caps your odds.",
     accuse: "One of your officers is the mole. Compare the clue with their file notes and today\u2019s slips.",

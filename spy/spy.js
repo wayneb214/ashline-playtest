@@ -762,7 +762,9 @@
   }
   // ---------- Day 1 is the tutorial: one lesson per case ----------
   const LESSONS = {
-    leak: { n: 1, agent: "Each officer has <b>one strength</b>. Send the one marked \u2713 for this job. Tap <b>File</b> to see the rest.", approach: "Plans show their <b>odds</b> and how many <b>hours</b> they take. Your officer\u2019s favourite is starred." },
+    leak: { n: 1, agent: "Each officer has <b>one strength</b>. Send the one marked \u2713 for this job. Tap <b>File</b> to see the rest.",
+      agentFile: "Each officer has <b>one strength</b>. Open their <b>File</b> and read the first line, then match it to what the case needs.",
+      approach: "Plans show their <b>odds</b> and how many <b>hours</b> they take. Your officer\u2019s favourite is starred." },
     defector: { n: 2, agent: "Officers come back tired. Whoever you send now can\u2019t go out again today, so think ahead.", approach: "<b>Careful</b> plans take longer but are safer. <b>Bold</b> ones are quick and can backfire. Watch the deadline." },
     mole: { n: 3, accuse: "One of your officers is the mole. Open each <b>File</b> and compare it with the clue. The porter\u2019s sighting helps too." },
     sabotage: { n: 4, judge: "Two reports disagree. Choose the one you believe. If you\u2019re wrong, the odds collapse.", agent: "Last lesson: <b>Service</b> is your officers\u2019 health and loyalty. A strong Service lifts every plan\u2019s odds." }
@@ -770,14 +772,18 @@
   // Day 1 lessons are Ash talking you through it: the same line on screen and in your ear, once each
   function lesson(id, step) {
     const L = S.day === 1 && PREFS.get("tips") && LESSONS[id]; if (!L || !L[step]) return "";
-    const vid = "tut_" + id + "_" + step, V = window.VOICE && VOICE.lines[vid];
+    // Standard has no tick, so the first lesson teaches file-matching and must not
+    // play the old "send the one with the tick" recording, which would contradict the screen.
+    const fileTeach = id === "leak" && step === "agent" && !showFitMark() && L.agentFile;
+    const copy = fileTeach ? L.agentFile : L[step];
+    const vid = "tut_" + id + "_" + step, V = !fileTeach && window.VOICE && VOICE.lines[vid];
     S.tutHeard = S.tutHeard || {};
     if (V && !S.tutHeard[vid]) {
       S.tutHeard[vid] = 1; let tries = 0;
       const say = function () { if (!document.querySelector('.lesson[data-v="' + vid + '"]')) return; if ((VOICE.busy() || window.AH_PAUSED) && tries++ < 30) return void setTimeout(say, 500); VOICE.now(vid, { nosub: true }); };
       setTimeout(say, FAST ? 0 : 700);
     }
-    return '<div class="lesson ash-tip" data-v="' + vid + '"><img class="portrait" src="' + pic("ash") + '" alt=""><span class="lt"><b>Ash \u00b7 tip ' + L.n + " of 4</b>" + (V ? esc(V.text) : L[step]) + "</span></div>";
+    return '<div class="lesson ash-tip" data-v="' + vid + '"><img class="portrait" src="' + pic("ash") + '" alt=""><span class="lt"><b>Ash \u00b7 tip ' + L.n + " of 4</b>" + (V ? esc(V.text) : copy) + "</span></div>";
   }
 
   const CUES = { tail: "cue_tail", cable: "cue_cable", exfil: "cue_exfil", chase: "cue_chase", swap: "cue_swap", showdown: "cue_showdown", interro: "cue_interro", leak: "cue_leak", accuse: "cue_accuse", mole2: "cue_accuse" };
@@ -958,16 +964,21 @@
   function badges(k) { return '<div class="badges">' + traitsOf(k).map(function (t) { return '<span class="badge' + (t.v < 0 ? " neg" : "") + (t.grown ? " grown" : "") + '" title="' + esc(t.tx) + '">' + esc(t.n) + "</span>"; }).join("") + "</div>"; }
   // the odds dial: a brass gauge, the needle at the odds, the reasons underneath
   function dial(r, label, brief) {
-    const v = r ? r.odds : 0, ang = -90 + v * 1.8;
+    // On Standard the officer-pick preview is a coarse word band, not an exact %, so
+    // dragging each file cannot rank them. The needle sits at the band's midpoint.
+    // The plan-picker (brief falsy) still shows the exact % chips and reasons.
+    const coarse = brief && r && previewCoarse();
+    const v = r ? (coarse ? bandMid(r.odds) : r.odds) : 0, ang = -90 + v * 1.8;
     // QA round 4: the dial's lines add up to its number: where the officer and plan start, the four biggest reasons, the
     // rest in one line, and the 5-92% limit if it bit
     const dl = function (v, t, cls) { return '<span class="' + (cls || (v > 0 ? "up" : "down")) + '">' + (v > 0 ? "+" : "\u2212") + Math.abs(v) + " " + esc(t) + "</span>"; };
     const srt = r ? r.parts.slice().sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]); }) : [], rest = srt.slice(4).reduce(function (t, p) { return t + p[1]; }, 0);
     const lim = r ? r.odds - r.base - srt.reduce(function (t, p) { return t + p[1]; }, 0) : 0;
     // (the officer-pick preview while a file is pressed stays at the four reasons: a taller dial there moved the files mid-tap)
-    const reasons = r ? (brief ? "" : '<span class="dnote">' + r.base + " officer and plan</span>") + srt.slice(0, 4).map(function (p) { return dl(p[1], p[0]); }).join("") + (!brief && rest ? dl(rest, "other things", "dnote") : "") + (!brief && lim ? dl(lim, (lim < 0 ? "the 92%" : "the 5%") + " limit", "dnote") : "") : '<span class="mute">' + (label || "Drag an officer onto the case") + "</span>";
+    const reasons = coarse ? '<span class="mute">Read their file, then decide.</span>' : r ? (brief ? "" : '<span class="dnote">' + r.base + " officer and plan</span>") + srt.slice(0, 4).map(function (p) { return dl(p[1], p[0]); }).join("") + (!brief && rest ? dl(rest, "other things", "dnote") : "") + (!brief && lim ? dl(lim, (lim < 0 ? "the 92%" : "the 5%") + " limit", "dnote") : "") : '<span class="mute">' + (label || "Drag an officer onto the case") + "</span>";
+    const shown = !r ? "\u2014" : coarse ? previewBand(r.odds) : (r.odds + "%");
     return '<div class="dial" id="dial" aria-live="polite"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 62 A50 50 0 0 1 110 62" class="arc"/><path d="M10 62 A50 50 0 0 1 35 18.7" class="arc bad"/><path d="M85 18.7 A50 50 0 0 1 110 62" class="arc good"/><g class="needle" style="transform:rotate(' + ang + 'deg)"><line x1="60" y1="62" x2="60" y2="18"/></g><circle cx="60" cy="62" r="5" class="hub"/></svg>' +
-      '<div class="dv"><b id="dialv">' + (r ? v + "%" : "\u2014") + '</b><small>odds of success</small></div><div class="reasons" id="dialr">' + reasons + "</div></div>";
+      '<div class="dv"><b id="dialv">' + shown + '</b><small>odds of success</small></div><div class="reasons" id="dialr">' + reasons + "</div></div>";
   }
   // the needle swings from where it was (with a little overshoot), the number counts, the reasons fade in
   function setDial(r, label) {
@@ -981,12 +992,23 @@
     if (!isNaN(v1) && v1 !== v0) {
       FEEL.buzz("dial");
       const b = $("dialv"), start = isNaN(v0) ? 0 : v0, t0 = performance.now();
-      if (b && !FEEL.reduce) { const step = function (t) { const f = Math.min(1, (t - t0) / 550), e = 1 - Math.pow(1 - f, 3); if (!b.isConnected) return; b.textContent = Math.round(start + (v1 - start) * e) + "%"; if (f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+      // A coarse preview shows a word, not a percentage; counting digits would give the answer away.
+      if (b && !FEEL.reduce && !(r && previewCoarse())) { const step = function (t) { const f = Math.min(1, (t - t0) / 550), e = 1 - Math.pow(1 - f, 3); if (!b.isConnected) return; b.textContent = Math.round(start + (v1 - start) * e) + "%"; if (f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
     }
   }
   function bestFor(id, k) { const i = recIdx(id, k); return i < 0 ? null : oddsParts(id, k, CASES()[id].approaches[i], null); }
+  // Easy (and Hard, which already showed the tick all week) keep the green tick and
+  // the exact drag-preview %. Standard never shows either, including on Day 1, so the
+  // player has to read the officers' files rather than follow a mark or shop the dial.
+  function showFitMark() { return S.diff !== "standard"; }
+  function fitMark(id, k) { return !!(id && k && showFitMark() && AG(k).good && AG(k).good.indexOf(id) >= 0); }
+  function showExactPreview() { return S.diff !== "standard"; }
+  function previewCoarse() { return !showExactPreview(); }
+  function previewBand(p) { return p >= 70 ? "Good chance" : p >= 40 ? "Even" : "Long shot"; }
+  function bandMid(p) { const b = previewBand(p); return b === "Good chance" ? 85 : b === "Even" ? 55 : 20; }
+  function chaseFitMark() { return S.diff !== "standard"; }
   function officerTile(k, id) {
-    const a = AG(k), fit = id && a.good.indexOf(id) >= 0, c = condOf(k);
+    const a = AG(k), fit = fitMark(id, k), c = condOf(k);
     return '<div class="otile c-' + c + (fit ? " fit" : "") + '" data-a="' + k + '" role="button" tabindex="0" aria-label="Open ' + esc(a.name) + '\u2019s file. ' + CONDW[c] + '">' +
       '<span class="o-tab">' + esc((a.code || first(k)).toUpperCase()) + '</span><span class="o-photo">' + face(k) + '<span class="o-clip" aria-hidden="true"></span>' + condChip(k, "stamped") + "</span>" +
       '<div class="onm">' + esc(first(k)) + "</div>" + badges(k) +
@@ -1024,7 +1046,9 @@
   // the operation: the case on top, the officers' files in a tray below
   function pickAgent(id) {
     const s = CASES()[id];
-    const free = S.roster.filter(function (k) { return !S.used[k]; }).sort(function (x, y) { return (AG(y).good.indexOf(id) >= 0) - (AG(x).good.indexOf(id) >= 0); }).slice(0, 3);
+    const free = S.roster.filter(function (k) { return !S.used[k]; });
+    if (showFitMark()) free.sort(function (x, y) { return (AG(y).good.indexOf(id) >= 0) - (AG(x).good.indexOf(id) >= 0); });
+    free.splice(3);
     const lt = late(id);
     const showFit = S.day === 1 && !S.fitTip && S.tips && PREFS.get("tips") && !/[?&]nocoach=1/.test(location.search);
     if (showFit) S.fitTip = true;
@@ -1669,7 +1693,7 @@
     if (fit === 0 && won === n) return "Right result, wrong officer for it. We were lucky, Chief.";
     if (fit === 0) return "Not once the best officer for the job, and it showed.";
     const miss = L.filter(function (l) { return !l.fit; })[0], t = S.day === 2 && window.AH2 && AH2.titleOf ? AH2.titleOf(miss.id) : (CASES()[miss.id] || {}).title || "";
-    return first(miss.k) + " wasn\u2019t the best fit for \u2018" + t + "\u2019. The case file names who is.";
+    return first(miss.k) + " wasn\u2019t the best fit for \u2018" + t + "\u2019. The officers\u2019 files say who suits this kind of work.";
   }
   function gradeHowHTML() {
     const g = gradeParts(), L = S.log || [], won = L.filter(function (l) { return l.res === "win"; }).length, part = L.filter(function (l) { return l.res === "mixed"; }).length;
@@ -1949,7 +1973,7 @@
   // shared with day2.js
   window.AH = { echoFate: echoFate, caseReadout: caseReadout, HEADS: HEADS, D: D, $: $, esc: esc, pic: pic, rnd: function () { return rnd(); }, S: function () { return S; }, hh: hh, LH: LH, dueOf: dueOf, late: late, AG: AG, first: first,
     render: render, ash: ash, tip: tip, face: face, condOf: condOf, meters: meters, ticker: ticker, liveHead: liveHead, save: save, advance: advance, apply: apply, deltas: deltas, headline: headline,
-    opLoss: opLoss, opGain: opGain, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
+    opLoss: opLoss, opGain: opGain, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, previewBand: previewBand, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
 
   fresh();
   if (/[?&]trailer=1/.test(location.search)) CINE.trailer();
