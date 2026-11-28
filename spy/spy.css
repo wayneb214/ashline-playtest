@@ -711,7 +711,7 @@ body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
 .sheet details p { animation: none; }
 .dossier .linkbtn { color: #5a1a14; font-weight: 600; }
 
-/* ---------- feel step 2: officer tray, traits, dial, stamp reveal ---------- */
+/* ---------- feel step 2: officer tray, traits, stamp reveal ---------- */
 .casefile { border-radius: 8px; transition: box-shadow .15s, transform .15s; }
 .casefile.hot { box-shadow: 0 0 0 3px var(--brass), 0 0 30px rgba(232,200,116,.45); transform: scale(1.01); }
 .dropme { display: none; margin-top: 8px; padding: 8px; border: 2px dashed var(--brass); border-radius: 6px; text-align: center; font: 600 0.875rem var(--type, monospace); letter-spacing: .06em; text-transform: uppercase; color: var(--brass-hi); }
@@ -730,30 +730,16 @@ body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
 .badges { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: 4px; }
 .badge { font: 700 0.875rem var(--type, monospace); text-transform: uppercase; letter-spacing: .03em; background: #2a3b30; color: #f0e2bd; border-radius: 3px; padding: 3px 4px; }
 .badge.neg { background: #7a1f1f; }
-.dial { display: grid; grid-template-columns: 120px 1fr; grid-template-rows: auto auto; gap: 0 10px; align-items: start; margin: 10px 0 14px; padding: 10px 10px 12px; border-radius: 10px; background: radial-gradient(circle at 30% 30%, #2b2a24, #141410); border: 2px solid #8f7440; box-shadow: inset 0 0 0 2px #3a3222, 0 6px 16px rgba(0,0,0,.5); }
-.dial svg { grid-row: 1 / span 2; width: 120px; height: 70px; }
-.dial .arc { fill: none; stroke: #5a5240; stroke-width: 8; }
-.dial .arc.bad { stroke: #8e2a22; } .dial .arc.good { stroke: #2f6b45; }
-.dial .needle { transform-origin: 60px 62px; transition: transform .6s cubic-bezier(.3,1.6,.5,1); }
-.dial .needle line { stroke: #e8c874; stroke-width: 3; stroke-linecap: round; }
-.dial .hub { fill: #e8c874; }
-.dial .dv b { font: 700 1.75rem var(--display, serif); color: #f3e2b5; }
-.dial .dv small { display: block; font: 0.875rem var(--type, monospace); letter-spacing: .06em; text-transform: uppercase; color: #bfae86; }
-.dial .reasons { display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
-.dial .reasons span { font: 700 0.875rem var(--type, monospace); border-radius: 3px; padding: 2px 5px; }
-.dial .reasons .up { background: #24503a; color: #dff3e5; } .dial .reasons .down { background: #6e1d18; color: #ffe3de; }
-.dial .reasons .mute { color: #bfae86; font-weight: 400; display: block; line-height: 1.35; white-space: normal; margin: 2px 0 4px; }
-@media (max-width: 360px) {
-  .dial { grid-template-columns: 96px 1fr; }
-  .dial svg { width: 96px; }
-  .dial .dv b { font-size: 1.35rem; }
-}
+/* A light preview on the case card, only while an officer file is being dragged. */
+.dragchip { display: none; margin: 8px auto 0; font-size: 0.9375rem; line-height: 1.3; padding: 4px 8px; }
+.casefile.dragging .dragchip { display: inline-flex; }
+.casefile.dragging .dragchip[hidden] { display: none; }
 .card.outcome.hold > * { visibility: hidden; }
 .card.outcome.hold { background: #0b0c0b; transition: none; }
 .card.outcome.landing > *:not(.stamp) { animation: fadein .35s ease-out both; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .card.outcome.mixed .stamp.thud { filter: blur(.4px); opacity: .85; }
-@media (prefers-reduced-motion: reduce) { .dial .needle { transition: none; } .otile { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .otile { transform: none !important; } }
 .otile img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ---------- feel step 3: the live operation ---------- */
@@ -959,10 +945,6 @@ body.in-epi .subtitle { display: none; }
 .lesson.ash-tip .lt > b:first-child { display: block; font-family: var(--type); color: var(--oxblood); text-transform: uppercase; font-size: 0.875rem; letter-spacing: .06em; margin-bottom: 2px; }
 /* evidence board mugshots */
 .suspect .photo img { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(.25) contrast(1.02); }
-/* the odds dial: reasons fade in after the needle moves */
-.dial .reasons.fresh span { animation: reason-in .45s var(--ease) both; }
-.dial .reasons.fresh span:nth-child(2) { animation-delay: .08s; } .dial .reasons.fresh span:nth-child(3) { animation-delay: .16s; } .dial .reasons.fresh span:nth-child(4) { animation-delay: .24s; }
-@keyframes reason-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* heartbeat while your officer waits for an answer */
 .opcard.heartbeat { animation: hb .9s ease-out infinite; }
 .opcard.heartbeat .opchoice { animation: hbglow .9s ease-out infinite; border-radius: 8px; }
@@ -985,7 +967,7 @@ body.in-epi .subtitle { display: none; }
 .epi-fates .portrait { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .epi-fates b { display: block; color: var(--paper); } .epi-fates small { display: block; color: var(--fog-2); font-size: 0.9375rem; }
 .epi-go { display: flex; gap: 10px; } .epi-go .btn { flex: 1; }
-@media (prefers-reduced-motion: reduce) { .epi-art img, .nightpaper, .opcard.heartbeat, .opcard.heartbeat .opchoice, .dial .reasons.fresh span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .epi-art img, .nightpaper, .opcard.heartbeat, .opcard.heartbeat .opchoice { animation: none; } }
 /* ending gallery */
 .egrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .etile { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; border-radius: 6px; overflow: hidden; background: #1a1d1b; border: 1px solid var(--brass-lo); color: var(--fog-2); min-height: 44px; font: inherit; }
@@ -1592,7 +1574,6 @@ body:has([data-screen="op"].asking) #subtitle { display: none; }
 /* QA round 4: the caption bar (#hintbar, fixed at the bottom) never covers the result card. Anything scrolled into view
    (opening "Show the maths") stops above it. */
 #view { scroll-padding-bottom: calc(var(--safe-b, 0px) + 120px); }
-/* QA round 4: the dial's starting point, "other things" and the limit lines: plain, so the chips stay the reasons */
 
 /* round 5: the replay screen after the last epilogue: how close you came, every ending, one hint */
 .rpull .rp-close { font-size: 1.0625rem; line-height: 1.45; margin: 8px 0 10px; }

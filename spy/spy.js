@@ -965,18 +965,13 @@
   }
   // trait badges: three per officer, at a glance
   function badges(k) { return '<div class="badges">' + traitsOf(k).map(function (t) { return '<span class="badge' + (t.v < 0 ? " neg" : "") + (t.grown ? " grown" : "") + '" title="' + esc(t.tx) + '">' + esc(t.n) + "</span>"; }).join("") + "</div>"; }
-  // the odds dial: a brass gauge on the officer-pick screen. Drag a file over the case and the needle swings.
-  function dial(r, label) {
-    // On Standard the preview uses a coarse word band, not an exact %, so shopping the dial cannot rank officers.
-    // The needle sits at the band's midpoint. Easy and Hard keep the exact number.
-    const coarse = r && previewCoarse();
-    const v = r ? (coarse ? bandMid(r.odds) : r.odds) : 0, ang = -90 + v * 1.8;
-    const dl = function (v, t) { return '<span class="' + (v > 0 ? "up" : "down") + '">' + (v > 0 ? "+" : "\u2212") + Math.abs(v) + " " + esc(t) + "</span>"; };
-    const srt = r ? r.parts.slice().sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]); }) : [];
-    const reasons = coarse ? '<span class="mute">Read their file, then decide.</span>' : r ? srt.slice(0, 4).map(function (p) { return dl(p[1], p[0]); }).join("") : '<span class="mute">' + (label || "Drag an officer onto the case") + "</span>";
-    const shown = !r ? "\u2014" : coarse ? previewBand(r.odds) : (r.odds + "%");
-    return '<div class="dial" id="dial" aria-live="polite"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 62 A50 50 0 0 1 110 62" class="arc"/><path d="M10 62 A50 50 0 0 1 35 18.7" class="arc bad"/><path d="M85 18.7 A50 50 0 0 1 110 62" class="arc good"/><g class="needle" style="transform:rotate(' + ang + 'deg)"><line x1="60" y1="62" x2="60" y2="18"/></g><circle cx="60" cy="62" r="5" class="hub"/></svg>' +
-      '<div class="dv"><b id="dialv">' + shown + '</b><small>odds of success</small></div><div class="reasons" id="dialr">' + reasons + "</div></div>";
+  // While a file is dragged, a small chip on the case shows the same preview the old dial used:
+  // a word band on Standard, an exact % on Easy and Hard. The rest of the time the case and the tray sit together, with no gap.
+  function previewLabel(r) { return !r ? "" : (showExactPreview() ? (r.odds + "%") : previewBand(r.odds)); }
+  function setDragChip(r) {
+    const zone = $("dropzone"), chip = $("dragchip"); if (!zone || !chip) return;
+    if (!r) { zone.classList.remove("dragging"); chip.hidden = true; chip.textContent = ""; return; }
+    chip.hidden = false; chip.textContent = previewLabel(r); zone.classList.add("dragging");
   }
   // "If it fails: ..." on a plan card: the plan's own clause, then the gauges that failure really moves. The numbers come from
   // shape(), the same function apply() uses, so the words follow the difficulty and the kit (Easy bruises less, a soft kit halves it).
@@ -995,30 +990,13 @@
     const m = failMeters(loss, kitId);
     return '<p class="iffail"><b>If it fails:</b> ' + esc(clause) + (m.length ? " " + m.join(" ") : "") + "</p>";
   }
-  // the needle swings from where it was (with a little overshoot), the number counts, the reasons fade in
-  function setDial(r, label) {
-    const d = $("dial"); if (!d) return;
-    const og = d.querySelector(".needle"), from = og ? og.style.transform : "", v0 = parseInt(($("dialv") || {}).textContent, 10);
-    d.outerHTML = dial(r, label); // the officer-pick preview
-    const n = document.querySelector("#dial .needle"); if (!n) return;
-    const to = n.style.transform, v1 = r ? r.odds : NaN;
-    if (from && from !== to && !FEEL.reduce) { n.style.transition = "none"; n.style.transform = from; void n.getBoundingClientRect(); n.style.transition = ""; requestAnimationFrame(function () { n.style.transform = to; }); }
-    const rs = $("dialr"); if (rs && !FEEL.reduce) rs.classList.add("fresh");
-    if (!isNaN(v1) && v1 !== v0) {
-      FEEL.buzz("dial");
-      const b = $("dialv"), start = isNaN(v0) ? 0 : v0, t0 = performance.now();
-      // A coarse preview shows a word, not a percentage; counting digits would give the answer away.
-      if (b && !FEEL.reduce && !(r && previewCoarse())) { const step = function (t) { const f = Math.min(1, (t - t0) / 550), e = 1 - Math.pow(1 - f, 3); if (!b.isConnected) return; b.textContent = Math.round(start + (v1 - start) * e) + "%"; if (f < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
-    }
-  }
   function bestFor(id, k) { const i = recIdx(id, k); return i < 0 ? null : oddsParts(id, k, CASES()[id].approaches[i], null); }
-  // Easy (and Hard, which already showed the tick all week) keep the green tick and
-  // the exact drag-preview %. Standard never shows either, including on Day 1, so the
-  // player has to read the officers' files rather than follow a mark or shop the dial.
+  // Easy (and Hard) keep the green tick and the exact drag-preview %. Standard never
+  // shows either, including on Day 1, so the player has to read the officers' files
+  // rather than follow a mark or shop a percentage.
   function showFitMark() { return S.diff !== "standard"; }
   function fitMark(id, k) { return !!(id && k && showFitMark() && AG(k).good && AG(k).good.indexOf(id) >= 0); }
   function showExactPreview() { return S.diff !== "standard"; }
-  function previewCoarse() { return !showExactPreview(); }
   // A separate hook from the drag preview so a before-sim against an older build
   // still treats plan chips as exact percentages (the hook is missing there).
   function showExactPlan() { return S.diff !== "standard"; }
@@ -1026,7 +1004,6 @@
     return '<span class="chip odds">' + (showExactPlan() ? (p + "%" + (suffix || "")) : previewBand(p)) + "</span>";
   }
   function previewBand(p) { return p >= 70 ? "Good chance" : p >= 40 ? "Even" : "Long shot"; }
-  function bandMid(p) { const b = previewBand(p); return b === "Good chance" ? 85 : b === "Even" ? 55 : 20; }
   function unlockedApproaches(id) {
     return (CASES()[id].approaches || []).filter(function (a) { return !lockOf(a); });
   }
@@ -1039,7 +1016,7 @@
       (fit ? '<div class="fit">\u2713 Right person</div>' : "") + '<button type="button" class="sendbtn" data-send="' + k + '" aria-label="Send ' + esc(a.name) + '">Send</button></div>';
   }
 
-  // drag an officer's file onto the case (or just tap it). While a file is held over the case, the dial swings.
+  // drag an officer's file onto the case (or just tap it). While a file is being dragged, a small chip on the case shows the preview.
   function dragSend(id, onSend) {
     const zone = $("dropzone");
     document.querySelectorAll(".otile[data-a]").forEach(function (t) {
@@ -1047,15 +1024,15 @@
       let st = null, ghost = null, over = false;
       const isOver = function (e) { const r = zone.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom + 20; };
       const sb = t.querySelector(".sendbtn"); if (sb) sb.onclick = function (e) { e.stopPropagation(); FEEL.buzz("drop"); if (window.SFX && SFX.paper) SFX.paper(); onSend(k); };
-      t.addEventListener("pointerdown", function (e) { if (e.target.closest(".sendbtn")) return; e.preventDefault(); st = [e.clientX, e.clientY]; setDial(bestFor(id, k)); try { t.setPointerCapture(e.pointerId); } catch (er) {} });
+      t.addEventListener("pointerdown", function (e) { if (e.target.closest(".sendbtn")) return; e.preventDefault(); st = [e.clientX, e.clientY]; try { t.setPointerCapture(e.pointerId); } catch (er) {} });
       t.addEventListener("pointermove", function (e) {
         if (!st) return; const dx = e.clientX - st[0], dy = e.clientY - st[1];
-        if (!ghost && Math.hypot(dx, dy) > 10) { ghost = t.cloneNode(true); ghost.classList.add("ghost"); ghost.removeAttribute("data-a"); document.body.appendChild(ghost); t.classList.add("lifted"); if (window.SFX && SFX.paper) SFX.paper(); }
+        if (!ghost && Math.hypot(dx, dy) > 10) { ghost = t.cloneNode(true); ghost.classList.add("ghost"); ghost.removeAttribute("data-a"); document.body.appendChild(ghost); t.classList.add("lifted"); setDragChip(bestFor(id, k)); if (window.SFX && SFX.paper) SFX.paper(); }
         if (ghost) { const r = t.getBoundingClientRect(); ghost.style.left = (r.left + dx) + "px"; ghost.style.top = (r.top + dy) + "px"; ghost.style.width = r.width + "px"; const o = isOver(e); if (o !== over) { over = o; zone.classList.toggle("hot", o); if (o) FEEL.buzz("tap"); } }
       });
       const end = function (e, cancel) {
         if (!st) return; const dragged = !!ghost, hit = dragged && !cancel && isOver(e); st = null; t._dragged = dragged;
-        if (ghost) { ghost.remove(); ghost = null; } t.classList.remove("lifted"); zone.classList.remove("hot");
+        if (ghost) { ghost.remove(); ghost = null; } t.classList.remove("lifted"); zone.classList.remove("hot"); setDragChip(null);
         if (cancel) return;
         if (!dragged) return; // a plain tap opens the file on click (below), so the tap can't land on the open file
         if (hit) { FEEL.buzz("drop"); if (window.SFX && SFX.paper) SFX.paper(); onSend(k); }
@@ -1077,8 +1054,8 @@
     const showFit = S.day === 1 && !S.fitTip && S.tips && PREFS.get("tips") && !/[?&]nocoach=1/.test(location.search);
     if (showFit) S.fitTip = true;
     const fitTip = showFit ? '<div class="tip ashtip" id="fittip" data-tip="fit"><b>Ash</b><span>Who you send matters more than the plan. Read their file before you choose.</span><button type="button" class="tipx" data-tipx="fit" aria-label="Dismiss tip">Got it</button></div>' : "";
-    render('<div data-screen="officer-pick"><div class="casefile manila" id="dropzone"><span class="cftab">' + fileNo(id) + '</span><span class="cfstamp">SECRET</span>' + chead(id) + '<div class="casehead"><div class="kicker">' + esc(s.where) + " \u00b7 by " + hh(dueOf(id)) + (lt ? " \u00b7 " + lt + "h LATE" : "") + '</div><h2>' + esc(s.title) + '</h2><p class="brief">' + esc(s.brief) + (id === "sabotage" ? " <strong>You\u2019re defending: " + (S.belief === "split" ? "both sites" : S.belief) + ".</strong>" : "") + '</p><p class="redline">Source: <span class="redact">\u2588\u2588\u2588\u2588\u2588\u2588</span> \u00b7 Ref <span class="redact">\u2588\u2588\u2588\u2588</span> \u00b7 Seen by C only</p><div class="dropme">Drop a file here</div></div></div>' + lesson(id, "agent") + fitTip +
-      dial(null) + '<h3 class="question">Who do you send?</h3><div class="otray">' + free.map(function (k) { return officerTile(k, id); }).join("") + '</div><button class="linkbtn" id="back">Back to the desk</button></div>',
+    render('<div data-screen="officer-pick"><div class="casefile manila" id="dropzone"><span class="cftab">' + fileNo(id) + '</span><span class="cfstamp">SECRET</span>' + chead(id) + '<div class="casehead"><div class="kicker">' + esc(s.where) + " \u00b7 by " + hh(dueOf(id)) + (lt ? " \u00b7 " + lt + "h LATE" : "") + '</div><h2>' + esc(s.title) + '</h2><p class="brief">' + esc(s.brief) + (id === "sabotage" ? " <strong>You\u2019re defending: " + (S.belief === "split" ? "both sites" : S.belief) + ".</strong>" : "") + '</p><p class="redline">Source: <span class="redact">\u2588\u2588\u2588\u2588\u2588\u2588</span> \u00b7 Ref <span class="redact">\u2588\u2588\u2588\u2588</span> \u00b7 Seen by C only</p><div class="dropme">Drop a file here</div><span id="dragchip" class="chip odds dragchip" hidden aria-live="polite"></span></div></div>' + lesson(id, "agent") + fitTip +
+      '<h3 class="question">Who do you send?</h3><div class="otray">' + free.map(function (k) { return officerTile(k, id); }).join("") + '</div><button class="linkbtn" id="back">Back to the desk</button></div>',
       "Tap a file to read it. Tap Send, or drag the file onto the case, to send them.");
     dragSend(id, function (k) { approach(id, k); });
     $("back").onclick = briefing;
@@ -1182,9 +1159,9 @@
   function pro(k, i) { const n = first(k); return (PRO[k] || [n, n, n + "\u2019s"])[i]; }
   // independent possessive for a named officer: his, hers, or Sam's (never "their" for one person)
   function poss(k) { const p = (PRO[k] || [])[2]; return p === "her" ? "hers" : p || (first(k) + "\u2019s"); }
-  // panel 6 v14 (Wayne): the live-op result card says each thing once. One headline line for the call ("Hold worked. Odds 55% → 71%.
-  // Gareth safe."; on Hard the risk dots), the BECAUSE reasons, one result line with the real top-bar totals, the officer chips,
-  // and a "Show the maths" disclosure with the breakdown. The old "Your call" box, sums box and top-bar box are gone.
+  // panel 6 v14 (Wayne): the live-op result card says each thing once. One headline line for the call ("Hold worked. Chance it works 55% → 71%. Gareth safe."; on Standard a word band, on Hard the risk dots; a pull-out has no chance line),
+  // the BECAUSE reasons, one result line with the real top-bar totals, the officer chips, and a "Show the maths" disclosure with
+  // the breakdown (the full numbers may still appear there). The old "Your call" box, sums box and top-bar box are gone.
   // QA round 4: what the radio call itself did to the odds, so "Odds A% -> B%" lists every step from A to B
   const sgnPct = function (v) { return (v > 0 ? "+" : "\u2212") + Math.abs(v) + "%"; };
   function callParts(L) {
@@ -1196,10 +1173,17 @@
     const afterN = op.risk || riskLevel(L.odds), beforeN = L.base != null ? riskLevel(L.base) : null;
     const odds = function () {
       if (hard) return beforeN == null ? "Risk " + riskTag(afterN) + "." : beforeN === afterN ? "Risk stayed " + riskTag(afterN) + "." : "Risk " + riskTag(beforeN) + " \u2192 " + riskTag(afterN) + ".";
+      // Standard: the same word bands as the plan chips, never an exact %. Easy keeps the figures. The full working is in Show the maths.
+      if (!showExactPlan()) {
+        if (L.base == null) return previewBand(L.odds) + ".";
+        const b = previewBand(L.base), a = previewBand(L.odds);
+        return b === a ? "Chance stayed " + b + "." : "Chance it works: " + b + " \u2192 " + a + ".";
+      }
       return L.base == null ? "Chance it works " + L.odds + "%." : L.base === L.odds ? "Chance it works stayed " + L.odds + "%." : "Chance it works " + L.base + "% \u2192 " + L.odds + "% (" + callParts(L).map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + ").";
     };
     let what;
-    if (op.abort) what = "Pulled out. " + (L.base == null ? "" : hard ? "Risk was " + riskTag(beforeN) + ". " : "Chance it would work: " + L.base + "%. ") + nm + " safe, no stress.";
+    // A pull-out never rolls the plan, so a chance or a risk rating on this line is confusing. Just say they came home.
+    if (op.abort) what = "Pulled out. " + nm + " safe, no stress.";
     else if (op.hold) what = { win: "Hold worked.", mixed: "Hold: partly done.", loss: "Hold, and it went wrong." }[res] + " " + odds() + " " + (res !== "loss" ? nm + " safe." : op.trap && L.wounded ? nm + " wounded by the trap." : L.soft ? nm + " safe; losses halved." : nm + " safe.");
     else what = { win: !L.gain ? "Push paid off, but the top bar was already full." : L.floor ? "Push paid off: gains \u00d7" + OPT.push.winX + ", topped up to the least a pushed win pays." : "Push paid off: gains \u00d7" + OPT.push.winX + ".", mixed: "Push: partly done, nothing extra.", loss: "Push failed." }[res] + " " + odds() + (res === "loss" ? " " + nm + "\u2019s cover " + (L.burned ? "blown." : "held.") : ""); // QA round 4: "tired" is said once, in the story line
     return '<p class="opcall">' + what + "</p>";
@@ -1251,9 +1235,10 @@
     const kitD = kitId ? D.KIT[kitId] || {} : {}, wrongSite = wrongSiteOf(id);
     let delta = a[res];
     const wx = res === "win" ? (op.push ? OPT.push.winX : op.hold ? OPT.hold.winX || 1 : 1) : 1;
-    if (wx !== 1) { delta = {}; Object.keys(a.win).forEach(function (m) { delta[m] = a.win[m] > 0 ? a.win[m] * wx : a.win[m]; }); } // a win: Push x2.5 (the long shot pays big, panel 6 v7)
+    if (wx !== 1) { delta = {}; Object.keys(a.win).forEach(function (m) { delta[m] = a.win[m] > 0 ? a.win[m] * wx : a.win[m]; }); } // a win: Push x3 (the long shot pays big)
     if (res === "loss" && kitD.soft) { delta = {}; Object.keys(a.loss).forEach(function (m) { delta[m] = Math.round(a.loss[m] / 2); }); }
     else if (res === "loss" && op.hold && !wrongSite && OPM.holdLossX(!!op.trap) !== 1) { const x = OPM.holdLossX(!!op.trap); delta = {}; Object.keys(a.loss).forEach(function (m) { delta[m] = Math.round(a.loss[m] * x); }); } // held back: the plan's losses x0.5 (rounded)
+    else if (res === "loss" && op.push && !wrongSite && OPM.pushLossX() !== 1) { const x = OPM.pushLossX(); delta = {}; Object.keys(a.loss).forEach(function (m) { delta[m] = Math.round(a.loss[m] * x); }); }
     // Good tradecraft keeps the Service healthy: the right officer on the plan they recommend steadies it, a mismatch drains it.
     const fitK = AG(k).good.indexOf(id) >= 0, recK = recIdx(id, k) === CASES()[id].approaches.indexOf(a);
     const craft = res === "loss" ? (fitK ? 0 : -6) : (fitK ? 1 : -4) + (recK ? 2 : 0);
@@ -1263,21 +1248,24 @@
     // No.10 trust and Service at zero or better (the goodwill still lands). Partials and losses keep the real costs.
     if (res === "win") Object.defineProperty(delta, "win", { value: true });
     // QA round 4 (Wayne's TestFlight shot): a pushed win on a plan whose gains are off the top bar (the Embassy route) showed
-    // "gains x2.5" with both meters unchanged. A pushed win now always pays at least OPT.push.winMin on the top bar.
+    // "gains x3" with both meters unchanged. A pushed win now always pays at least OPT.push.winMin on the top bar.
     if (res === "win" && op.push && OPT.push.winMin) { const f = fold(delta), mn = OPT.push.winMin; let up = false;
       ["capital", "service"].forEach(function (m) { if ((f[m] || 0) < mn[m]) { delta[m] = (delta[m] || 0) + mn[m] - (f[m] || 0); up = true; } });
       if (up) Object.defineProperty(delta, "floor", { value: true }); }
     return delta;
   }
   // the radio call's own price, paid straight onto the meters
-  function callPrice(op, res) { return op.abort ? { capital: OPT.abort.trust } : op.hold ? (OPT.hold.service ? { capital: OPT.hold.trust, service: OPT.hold.service } : { capital: OPT.hold.trust }) : op.push && res === "loss" && OPT.push.failService ? { service: OPT.push.failService } : {}; }
+  function callPrice(op, res) {
+    const choice = op.abort ? "abort" : op.hold ? "hold" : op.push ? "push" : null;
+    return choice ? (OPM.callPrice(choice, res, !!op.trap) || {}) : {};
+  }
   // the on-screen meters (No.10 trust, Service) if this call fails: the case's losses as apply() shapes them, plus the call's price
   function opLoss(id, k, a, kitId, choice, trap) {
     const op = { push: choice === "push", hold: choice === "hold", abort: choice === "abort", trap: !!trap }, d = shape(caseDelta(id, k, a, kitId, op, "loss")), x = callPrice(op, "loss");
     return { capital: (d.capital || 0) + (x.capital || 0), service: (d.service || 0) + (x.service || 0) };
   }
   // panel 6 item 2: the on-screen meters if this call wins (or only partly works), the same way: the case's result as
-  // apply() shapes it (a pushed win x2.5), plus the call's own price. Used by the buttons' Best case and the meanings panel.
+  // apply() shapes it (a pushed win x3), plus the call's own price. Used by the buttons' Best case and the meanings panel.
   function opGain(id, k, a, kitId, choice, trap, res) {
     const op = { push: choice === "push", hold: choice === "hold", abort: choice === "abort", trap: !!trap }, d = shape(caseDelta(id, k, a, kitId, op, res || "win")), x = callPrice(op, res || "win");
     const bk = choice !== "abort" && S.day >= 4 ? NO10_BACK[res || "win"] || 0 : 0; // QA round 4: from Day 4, No.10's thanks for a closed case is part of the best case

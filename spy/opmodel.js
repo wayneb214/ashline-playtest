@@ -12,7 +12,7 @@
     function odds(choice, base, trap) {
       if (choice === "abort") return 0;
       // panel 6 v2 (Wayne): Push is the long shot. Hold's chance is the base plus Hold's edge, kept to (5 + gap)..OPT.hold.cap (85) unless the base is already higher, and
-      // Push is always exactly OPT.push.gap below it (5..71), so the two never share an odds word (no band is gap wide).
+      // Push is always exactly OPT.push.gap below it, so Push stays the long shot (they may share a risk-dot count when the gap is narrower than a band).
       // panel 6 v15 (Wayne): the cap only stops Hold from adding past 85%; it never takes odds away (92% stays 92%, not 85%)
       const b = cl(base), g = OPT.push.gap, hold = g == null ? 0 : Math.max(5 + g, b, Math.min(OPT.hold.cap || 95, cl(b + OPT.hold.mod)));
       const pre = g == null ? cl(base + OPT[choice].mod) : choice === "hold" ? hold : hold - g; // no gap: the older models, for the report
@@ -29,7 +29,27 @@
     }
     // a failed Hold: the officer was kept back, so the plan's own losses land softer (not on a trap: they were waiting)
     function holdLossX(trap) { return trap ? 1 : OPT.hold.lossX == null ? 1 : OPT.hold.lossX; }
-    return { holdLossX: holdLossX, OPT: OPT, TRAP: TRAP, odds: odds, burn: burn, officer: officer, rate: TRAP.rate, P: P };
+    function pushLossX() { return OPT.push.lossX == null ? 1 : OPT.push.lossX; }
+    // the radio call's own price, paid on top of the case. Hold's waiting cost is only charged when waitOn says so
+    // ("notWin": mixed or loss; unset or "always": every result, as in the older models). Push's fail hit is only on a loss.
+    function callPrice(choice, res, trap) {
+      if (choice === "abort") return OPT.abort.trust ? { capital: OPT.abort.trust } : {};
+      if (choice === "hold") {
+        if ((OPT.hold.waitOn || "always") === "notWin" && res === "win") return {};
+        const x = {};
+        if (OPT.hold.trust) x.capital = OPT.hold.trust;
+        if (OPT.hold.service) x.service = OPT.hold.service;
+        return x;
+      }
+      if (choice === "push" && res === "loss") {
+        const x = {};
+        if (OPT.push.failCapital) x.capital = OPT.push.failCapital;
+        if (OPT.push.failService) x.service = OPT.push.failService;
+        return x;
+      }
+      return {};
+    }
+    return { holdLossX: holdLossX, pushLossX: pushLossX, callPrice: callPrice, OPT: OPT, TRAP: TRAP, odds: odds, burn: burn, officer: officer, rate: TRAP.rate, P: P };
   }
   // Balanced against test/op-balance-sim.mjs (op-balance, 15 Nov). The old numbers are kept as BEFORE for the report.
   const BEFORE = { OPT: { push: { mod: 12, winX: 1.5, failService: -5, burn: 1 / 3, stress: 0 }, hold: { mod: -6, trust: -2, stress: 0 }, abort: { trust: -6, loyal: 0 } }, TRAP: { rate: 0, push: 0, hold: 0, burn: 1 / 3 } };
@@ -39,19 +59,20 @@
   // Panel 6 v5 as published (d204dbd): Push x3, a failed Push Service -3. Kept for the report.
   const V5 = { OPT: { push: { mod: 2, gap: 14, winX: 3, failService: -3, burn: 0.1, burnStress: 0.05, stress: 0 }, hold: { mod: 16, cap: 85, trust: -1, service: -6, stress: 0, lossX: 0.5 }, abort: { trust: -6, loyal: 1 } },
     TRAP: { rate: 0.2, push: -30, hold: -25, pushCap: 22, holdCap: 28, burn: 2 / 3, holdWound: true } };
-  // NOW (panel 6 v7, Wayne approved option G1: Push's best case smaller than x3, no hidden rules), balanced with
-  // test/op-balance-sim.mjs and test/op-hard-sim.mjs so each call is the best one in about a fifth or more of normal
-  // situations on every difficulty and the sack rates stay where they were.
-  // Hold is the steady call: +16% on the odds (adding no further than 85%, and never lowering them), the plan's normal gains, a failed Hold lands half the losses;
-  // waiting costs No.10 trust 1 and Service 6 (the team tied up watching). Push is the long shot: always 14 below Hold (so at
-  // most 71%, or 14 below an already higher base), but x2.5 the plan's gains on a win (QA round 4: and never less than No.10 trust +5, Service +3 on the top bar, so a pushed win is always a visible win); a failed Push lands the full losses, the officer comes back wounded, and
-  // their cover is blown 10% of the time (+5% per point of stress). Pulling out is the sure thing: the case is lost and No.10 -6,
-  // but the officer comes home (+1 loyalty).
-  // A trap (1 live op in 5, never the first): Push -30% and at most 22%, cover blown 2 times in 3; Hold -25% and at most 28%, no longer safe.
-  const NOW = { OPT: { push: { mod: 2, gap: 14, winX: 2.5, winMin: { capital: 5, service: 3 }, failService: 0, burn: 0.1, burnStress: 0.05, stress: 0 }, hold: { mod: 16, cap: 85, trust: -1, service: -6, stress: 0, lossX: 0.5 }, abort: { trust: -6, loyal: 1 } },
+  // PREV (panel 6 v7 / plansimple): Push failService 0, Hold waiting cost on every result including a win.
+  // Kept so nodial / HGD-13 can report before-and-after against the same model Wayne screenshotted.
+  const PREV = { OPT: { push: { mod: 2, gap: 14, winX: 2.5, winMin: { capital: 5, service: 3 }, failService: 0, burn: 0.1, burnStress: 0.05, stress: 0 }, hold: { mod: 16, cap: 85, trust: -1, service: -6, stress: 0, lossX: 0.5 }, abort: { trust: -6, loyal: 1 } },
+    TRAP: { rate: 0.2, push: -30, hold: -25, pushCap: 22, holdCap: 28, burn: 2 / 3, holdWound: true } };
+  // NOW (HGD-13): Push is high risk, high reward — its worst case is clearly worse than Hold's in both meters on a normal
+  // op (loss x1.5, a real fail hit on both meters, a higher burn chance); its best case stays the best (x3, at least
+  // No.10 trust +5, Service +3). Hold keeps the +16% odds; waiting (No.10 trust -1, Service -6) is charged only when the
+  // job does not come off cleanly, so a Hold's Best case never shows a loss. Push sits 4 below Hold (still the long shot)
+  // so each call stays best in 15-55% of normal situations after the waiting cost leaves the win. Balanced with
+  // test/op-balance-sim.mjs and test/op-hard-sim.mjs; Pull out is the call on 90%+ of traps.
+  const NOW = { OPT: { push: { mod: 2, gap: 4, winX: 3, winMin: { capital: 5, service: 3 }, lossX: 1.5, failCapital: -4, failService: -8, burn: 0.15, burnStress: 0.08, stress: 0 }, hold: { mod: 16, cap: 85, trust: -1, service: -6, waitOn: "notWin", stress: 0, lossX: 0.5 }, abort: { trust: -6, loyal: 1 } },
     TRAP: { rate: 0.2, push: -30, hold: -25, pushCap: 22, holdCap: 28, burn: 2 / 3, holdWound: true } };
   // panel 6 v2 as published (30f0bd0): the same without the 85% cap, kept for the report
   const V2 = { OPT: Object.assign({}, V5.OPT, { hold: Object.assign({}, V5.OPT.hold, { cap: 95 }) }), TRAP: V5.TRAP };
-  const M = make(NOW); M.make = make; M.BEFORE = BEFORE; M.V7 = V7; M.V2 = V2; M.V5 = V5; M.NOW = NOW;
+  const M = make(NOW); M.make = make; M.BEFORE = BEFORE; M.V7 = V7; M.V2 = V2; M.V5 = V5; M.PREV = PREV; M.NOW = NOW;
   root.OPMODEL = M;
 })(typeof window !== "undefined" ? window : globalThis);
