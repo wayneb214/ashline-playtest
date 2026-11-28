@@ -1,6 +1,6 @@
 /* build.js: written by publish-playtest.sh for the web playtest only. Shows which build this is in Settings. */
 (function () {
-  window.AH_BUILD = { stamp: "Playtest 696b61f · 28 Nov", commit: "696b61f935b9e49f8878e891e080afbeef72b7a4" };
+  window.AH_BUILD = { stamp: "Playtest 0ca1d69 · 28 Nov", commit: "0ca1d69ff9b5787c8289d57d00669ea4a7a1fed1" };
   function add() {
     var back = document.getElementById("st-back");
     if (!back || document.getElementById("ah-build")) return;
