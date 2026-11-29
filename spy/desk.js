@@ -7,13 +7,16 @@
   const S = function () { return window.AH.S(); };
   const C = function () { const s = S(); s.cons = s.cons || {}; s.cons.ink = s.cons.ink || {}; return s.cons; };
   // no clock with reduced motion, or with Settings > Answer clocks off: the call or question simply waits
-  const reduce = function () { return (window.FEEL && FEEL.reduce) || (window.PREFS && PREFS.get("timers") === false); };
+  // Wayne 29 Nov (B026): reduced motion keeps the answer clocks, just without the animation (the bar steps once a second and
+  // the seconds are written out). Only Settings > Answer clocks > Off removes them.
+  const clockOff = function () { return !!(window.PREFS && PREFS.get("timers") === false); };
+  const reduce = function () { return clockOff() || (window.FEEL && FEEL.reduce); };
   const sfx = function (n, a) { if (window.SFX && SFX[n]) SFX[n](a); };
   const buzz = function (k) { if (window.FEEL) FEEL.buzz(k); };
 
   // seconds on a clock: longer on Easy, shorter on Hard, none with reduced motion
   function timer(base) {
-    if (reduce()) return 0;
+    if (clockOff()) return 0;
     const m = { easy: 1.6, standard: 1, hard: 0.75 }[S().diff] || 1;
     return base * m * (window.__TIMER_SCALE__ || 1);
   }
@@ -23,17 +26,25 @@
   function hideDef() { return S().diff === "hard"; }
   function askSecs(q) {
     // Batch N: Hard no longer shortens this clock; it hides which answer happens if you say nothing (hideDef)
-    const sc = window.__TIMER_SCALE__ || 1; if (reduce()) return 0; const base = q.secs * (S().diff === "easy" ? 1.6 : 1) * sc;
+    const sc = window.__TIMER_SCALE__ || 1; if (clockOff()) return 0; const base = q.secs * (S().diff === "easy" ? 1.6 : 1) * sc;
     return (Math.max(10, base / sc) + Math.ceil(askWords(q) / 3)) * sc;
   }
   // a countdown that pauses while the page is hidden
   function countdown(secs, bar, out) {
     if (!secs) return { stop: function () {} };
-    let left = secs * 1000, last = performance.now(), live = true;
+    let left = secs * 1000, last = performance.now(), live = true, shown = -1;
+    const still = !!(window.FEEL && FEEL.reduce);
     const id = setInterval(function () {
       const now = performance.now(), dt = now - last; last = now;
       if (!live || document.hidden || window.AH_PAUSED) return;
-      left -= dt; const el = document.getElementById(bar); if (el) el.style.width = Math.max(0, left / (secs * 1000) * 100).toFixed(1) + "%";
+      left -= dt; const el = document.getElementById(bar);
+      if (el && still) { // reduced motion: no sliding bar, just a clock that steps once a second, in words
+        const sec = Math.max(0, Math.ceil(left / 1000));
+        if (sec !== shown) { shown = sec; el.style.transition = "none"; el.style.width = Math.max(0, sec * 1000 / (secs * 1000) * 100).toFixed(1) + "%";
+          let t = el.closest(".ringbar, .replybar, .cd") ? el.closest(".ringbar, .replybar, .cd") : el.parentNode, tx = t && t.nextElementSibling && t.nextElementSibling.classList.contains("clocktxt") ? t.nextElementSibling : null;
+          if (!tx && t && t.parentNode) { tx = document.createElement("span"); tx.className = "clocktxt"; t.parentNode.insertBefore(tx, t.nextSibling); }
+          if (tx) tx.textContent = sec + (sec === 1 ? " second left" : " seconds left"); }
+      } else if (el) el.style.width = Math.max(0, left / (secs * 1000) * 100).toFixed(1) + "%";
       if (left <= 0) { live = false; clearInterval(id); out(); }
     }, 100);
     return { stop: function () { live = false; clearInterval(id); } };
@@ -51,7 +62,7 @@
       (ringSecs ? '<div class="ringbar" aria-hidden="true"><i id="ringbar"></i></div>' : "") + "</div>" +
       '<button class="btn ghost" id="letring">Let it ring</button>', "Swipe the receiver across, or tap it, to answer." + (ringSecs ? " It won\u2019t ring forever." : ""));
     const miss = function () { if (state !== "ring") return; state = "missed"; stopAll(); C().missed = (C().missed || 0) + 1; buzz("loss"); o.miss(); };
-    const answer = function () { if (state !== "ring") return; state = "talk"; stopAll(); buzz("stamp"); talk(); };
+    const answer = function () { if (state !== "ring") return; state = "talk"; stopAll(); buzz("stamp"); sfx("pickup"); talk(); };
     rt = countdown(ringSecs, "ringbar", miss);
     a.$("letring").onclick = miss;
     // drag the knob along the track
@@ -94,7 +105,7 @@
   }
   // the outcome card after a call
   function after(stamp, cls, title, txt, ch, head, faceK) {
-    const a = A(); a.meters(ch); a.ticker(); a.save("briefing");
+    const a = A(); a.meters(ch); a.ticker(); a.save("briefing"); sfx("hangup");
     a.render('<div class="card outcome ' + cls + '"><span class="stamp thud">' + stamp + "</span>" + (faceK ? '<div class="ohead">' + a.face(faceK, cls === "loss" ? "tense" : "") + "<h2>" + title + "</h2></div>" : "<h2>" + title + "</h2>") + "<p>" + txt + "</p>" +
       (ch && Object.keys(ch).length ? a.deltas(ch) : "") + (head ? a.headline(head) : "") + '</div><button class="btn primary" id="go">Back to the desk</button>', "That will echo.");
     a.$("go").onclick = a.briefing;

@@ -26,7 +26,7 @@
     exfil: { kind: "exfil", title: "The Green Coat", where: "Kessgrad, Varenian Republic", place: "Varenia", label: "To Varenia \u203a", due: 22, flash: true, left: true,
       head: { win: "Quiet night at the Varenian border", mixed: "British driver held at Varenian border", loss: "Varenia: \u2018state traitor\u2019 caught at border" } }
   };
-  const KESK = "Colonel Anselm Kesk", STYLE = { low: "careful", med: "measured", high: "bold" }; // panel 6 v10: the plan-style names (Kesk's voiced lines keep his own words)
+  const KESK = "Colonel Anselm Kesk", STYLE = { low: "slow", med: "steady", high: "quick" }; // panel 6 v10: the plan-style names (Kesk's voiced lines keep his own words)
 
   // ---------- flags that carry forward ----------
   function flags() {
@@ -40,7 +40,7 @@
   function follows() {
     const f = flags(), out = [];
     out.push(f.clerk ? { g: 1, t: "Day 1 \u00b7 You saved the Vienna clerk. She knows the woman in green\u2019s handwriting: helps a lot in Bath." } : { g: 0, t: "Day 1 \u00b7 The Vienna clerk was left behind. Nobody can read the note\u2019s hand: hurts a lot in Bath." });
-    if (f.call) out.push(f.call.choice === "deny" ? { g: 0, t: "Day 1 \u00b7 You denied " + A.first(f.call.k) + " to the House. They haven\u2019t forgotten: loyalty \u22121, and they won\u2019t drive tonight." } : { g: 1, t: "Day 1 \u00b7 You stood by " + A.first(f.call.k) + ". They\u2019d drive through a wall for you: helps a lot if they drive tonight." });
+    if (f.call) out.push(f.call.choice === "deny" ? { g: 0, t: "Day 1 \u00b7 You denied " + A.first(f.call.k) + " to the House. " + A.pro(f.call.k, 0).charAt(0).toUpperCase() + A.pro(f.call.k, 0).slice(1) + " hasn\u2019t forgotten: loyalty \u22121, and won\u2019t drive tonight." } : { g: 1, t: "Day 1 \u00b7 You stood by " + A.first(f.call.k) + ". " + A.pro(f.call.k, 0).charAt(0).toUpperCase() + A.pro(f.call.k, 0).slice(1) + "\u2019d drive through a wall for you: helps a lot if they drive tonight." });
     out.push(f.caught ? { g: 1, t: "Day 1 \u00b7 The mole is in a cell, and talking: helps a lot at the border tonight." } : { g: 0, t: "Day 1 \u00b7 The mole is still inside. Kesk knows our faces: the watchers start a step closer, and it hurts a lot at the border." });
     if (f.exit === "win") out.push({ g: 1, t: "Day 2 \u00b7 We hold the tall man. Kesk wants him back: a swap at the border is possible, if No.10 signs off (trust 50)." });
     else if (f.exit === "mixed") out.push({ g: 1, t: "Day 2 \u00b7 We hold the driver. He\u2019s told us the border routine: helps at the checkpoint." });
@@ -110,17 +110,17 @@
     let sel = null;
     const draw = function () {
       A.render('<div class="card dossier">' + A.LH + '<span class="stamp corner">MORALE</span><div class="kicker" style="margin-top:8px">Personnel \u00b7 a word from Ash</div><h2 style="padding-right:110px">' + esc(A.first(k)) + " is close to walking</h2></div>" +
-        (window.VOICE ? (VOICE.once("ash_d3_bitter"), "") : "") + A.ash(esc(A.first(k)) + " hasn\u2019t said a word all morning, C. Twice they\u2019ve taken calls in the stairwell. Loyalty is at rock bottom. A bitter officer is how leaks start.", true) +
+        (window.VOICE ? (VOICE.once("ash_d3_bitter"), "") : "") + A.ash(esc(A.first(k)) + " hasn\u2019t said a word all morning, C. Twice " + A.pro(k, 0) + " has taken a call in the stairwell. Loyalty is at rock bottom. A bitter officer is how leaks start.", true) +
         '<div class="agents">' + A.agentCard(k, "", false, false, "data-x") + "</div>" +
         '<button class="card appr' + (sel === "talk" ? " sel" : "") + '" data-o="talk"><div class="t">A quiet word in your office</div><p style="margin:0">Listen. Apologise if you need to.</p><div class="chips"><span class="chip time">\u23f1 1h</span><span class="chip risk-low">Loyalty +2 \u00b7 Stress \u22121</span></div></button>' +
-        '<button class="card appr' + (sel === "off" ? " sel" : "") + '" data-o="off"><div class="t">Send them home for the day</div><p style="margin:0">Rest, and out of harm\u2019s way. One fewer pair of hands.</p><div class="chips"><span class="chip risk-med">Off duty today</span><span class="chip risk-low">Loyalty +1</span></div></button>' +
+        '<button class="card appr' + (sel === "off" ? " sel" : "") + '" data-o="off"><div class="t">Send ' + esc(A.pro(k, 1)) + ' home for the day</div><p style="margin:0">Rest, and out of harm\u2019s way. One fewer pair of hands.</p><div class="chips"><span class="chip risk-med">Off duty today</span><span class="chip risk-low">Loyalty +1</span></div></button>' +
         '<button class="card appr' + (sel === "ignore" ? " sel" : "") + '" data-o="ignore"><div class="t">Ignore it. There\u2019s no time.</div><p style="margin:0">Free, for now. If they talk, Kesk hears.</p><div class="chips"><span class="chip risk-high">Chance of a leak</span></div></button>' +
         '<div class="sticky-go"><button class="btn primary" id="go"' + (sel ? "" : " disabled") + ">" + (sel ? "Decide" : "How do you handle it?") + "</button></div>", "Overruling and overworking officers wears loyalty down.");
       document.querySelectorAll("[data-o]").forEach(function (b) { b.onclick = function () { sel = b.getAttribute("data-o"); $("go").onclick(); }; });
       $("go").onclick = function () {
         let ch = {}, txt, res = "win", stamp = "SETTLED";
         if (sel === "talk") { A.advance(1); s.loyal[k] = A.clamp5(s.loyal[k] + 2); s.stress[k] = A.clamp5(s.stress[k] - 1); txt = "Forty minutes, the door shut. " + A.first(k) + " leaves red-eyed, but back with you."; }
-        else if (sel === "off") { s.used[k] = true; s.loyal[k] = A.clamp5(s.loyal[k] + 1); txt = A.first(k) + " takes their coat and goes. Nobody says anything. Everybody notices."; stamp = "STOOD DOWN"; res = "mixed"; }
+        else if (sel === "off") { s.used[k] = true; s.loyal[k] = A.clamp5(s.loyal[k] + 1); txt = A.first(k) + " takes " + A.pro(k, 2) + " coat and goes. Nobody says anything. Everybody notices."; stamp = "STOOD DOWN"; res = "mixed"; }
         else if (A.rnd() < 0.45) { s.leaked = true; ch = A.apply({ secrecy: -12 }); s.heads.push("\u2018Unhappy\u2019 spy agency staff talk to the Courier"); txt = "By four o\u2019clock the Courier has a story about unhappy staff at Albion House. Somewhere, Kesk is reading it too: <b>his counter-moves get sharper.</b>"; stamp = "LEAKED"; res = "loss"; }
         else { txt = "Nothing happens. This time."; stamp = "IGNORED"; res = "mixed"; }
         A.meters(ch); A.ticker(); A.save("briefing");
@@ -320,7 +320,7 @@
           const locked = a.pm && s.meters.capital < a.pm;
           return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(a.t) + '</div><p style="margin:0">' + esc(a.d) + '</p><div class="chips">' +
             (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust ' + a.pm + " (now " + s.meters.capital + "/100)</span>" :
-              A.oddsChip(podOdds(a), " chance") + '<span class="chip risk-' + a.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[a.risk] + '</span><span class="chip time">\u23f1 ' + a.hrs + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (a.risk === "med" && s.meters.capital >= 60 ? '<span class="chip risk-low">No.10 lends the licence</span>' : "") + (keskMod(a.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(a.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(a.loss, a.fail)) + "</button>";
+              A.oddsChip(podOdds(a), " chance") + '<span class="chip risk-' + a.risk + '">' + { low: "Slow", med: "Steady", high: "Quick" }[a.risk] + '</span><span class="chip time">\u23f1 ' + a.hrs + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (a.risk === "med" && s.meters.capital >= 60 ? '<span class="chip risk-low">No.10 lends the licence</span>' : "") + (keskMod(a.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(a.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(a.loss, a.fail)) + "</button>";
         }).join("") +
         '<div class="sticky-go"><button class="btn primary" id="go"' + (sel == null ? " disabled" : "") + ">" + (sel == null ? "Choose how" : "Go \u2014 " + esc(POD[sel].t)) + '</button></div><button class="btn ghost" id="back">Back to the brief</button>', "A pod on the line lets us hear Kesk hunting tonight: it can help a lot at the border.");
       document.querySelectorAll("[data-i]").forEach(function (b) { b.onclick = function () { sel = +b.getAttribute("data-i"); $("go").onclick(); }; });
@@ -359,7 +359,7 @@
       { key: "dog", img: "v-border", title: "The checkpoint", tx: "A guard walks an Alsatian along the queue. It slows at every boot. <b>She\u2019s holding her breath under the blanket.</b>",
         opts: [{ t: "Crisps for the dog", d: "Cheese and onion, scattered by the back wheel. Dogs are dogs.", risk: "low", mod: 6, loss: { secrecy: -6 }, fail: "An alarm: the dog ignores the crisps." },
           { t: "Chat to the guard, engine idling", d: "Warm exhaust, a British accent, a complaint about the weather.", risk: "med", mod: 2, loss: { trust: -8 }, fail: "An alarm: the guard asks to see the boot." },
-          { t: "Turn the radio up", d: "Loud pop music, a bored tourist. Bold.", risk: "high", mod: 0, loss: { safety: -8, capital: -6 }, fail: "An alarm: the music draws a second guard." },
+          { t: "Turn the radio up", d: "Loud pop music, a bored tourist. Brazen.", risk: "high", mod: 0, loss: { safety: -8, capital: -6 }, fail: "An alarm: the music draws a second guard." },
           { t: "Offer the tall man in a swap", d: "Kesk gets his man back, tonight, on this road. The guards are told to wave one car through.", risk: "med", mod: 32, swap: true, loss: { capital: -10 }, fail: "An alarm: the guards balk at the swap." }],
         extra: function () { return f.exit === "mixed" ? [["Driver\u2019s border routine", 5]] : []; } },
       { key: "barrier", img: "v-border", title: "The barrier", tx: "One more barrier. The night shift changes at ten. Go now in the queue, or wait in a lay-by for the new shift?",
@@ -387,7 +387,7 @@
           if (o.swap && f.exit !== "win") return "";
           const locked = o.swap && !swapOK();
           return '<button class="card appr' + (sel === i ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : "") + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(o.t) + '</div><p style="margin:0">' + esc(o.d) + '</p><div class="chips">' +
-            (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust 50 (now ' + s.meters.capital + "/100)</span>" : A.oddsChip(odds(o, st), " chance") + '<span class="chip risk-' + o.risk + '">' + { low: "Careful", med: "Measured", high: "Bold" }[o.risk] + "</span>" + (o.hrs ? '<span class="chip time">\u23f1 +1h</span>' : "") + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(o.loss, o.fail)) + "</button>";
+            (locked ? '<span class="chip risk-high">No.10 won\u2019t sign off \u00b7 needs No.10 trust 50 (now ' + s.meters.capital + "/100)</span>" : A.oddsChip(odds(o, st), " chance") + '<span class="chip risk-' + o.risk + '">' + { low: "Slow", med: "Steady", high: "Quick" }[o.risk] + "</span>" + (o.hrs ? '<span class="chip time">\u23f1 +1h</span>' : "") + (keskMod(o.risk) ? '<span class="chip kesk">Kesk expects this</span>' : surp(o.risk) ? '<span class="chip risk-low">Catches him off balance</span>' : "")) + "</div>" + (locked ? "" : A.failLine(o.loss, o.fail)) + "</button>";
         }).join("");
       }
       const ready = st.car ? sel && sel2 : sel != null;

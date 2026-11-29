@@ -18,7 +18,7 @@
   try { localStorage.removeItem("albion-textsize"); } catch (e) {}
   const DAY1 = "albion-day1-start", SAVE = "albion-save-v1", DAY2 = "albion-day2-start", DAY3 = "albion-day3-start", DAYK = { 1: DAY1, 2: DAY2, 3: DAY3, 4: "albion-day4-start", 5: "albion-day5-start", 6: "albion-day6-start" }, TIPS_DONE = "albion-tips-done";
   const FAST = /[?&]fast=1/.test(location.search);
-  const HRS = { low: 4, med: 3, high: 2 }; // a plan's pace is its style: Careful 4h, Measured 3h, Bold 2h
+  const HRS = { low: 4, med: 3, high: 2 }; // a plan's pace is its style: slow 4h, steady 3h, quick 2h
   const PLAN_FIT = 5;
   const EXPIRE = 3; // hours after the deadline before a case is lost for good
   const PENALTY = { defector: { capital: -8, secrecy: -4 }, mole: { secrecy: -12 }, leak: { trust: -10, safety: -8 }, sabotage: { trust: -14, safety: -6 },
@@ -36,7 +36,7 @@
       mole: keys[Math.floor(rnd() * keys.length)], accused: null, call: null, porter: false, ended: false, screen: "briefing", chimed: false };
     if (window.__SPY_MOLE__) S.mole = window.__SPY_MOLE__;
     keys.forEach(function (k) { S.stress[k] = D.AGENTS[k].stress; S.loyal[k] = D.AGENTS[k].loyalty; });
-    S.dayStart = dayStartOf(S); S.vseed = (seed >>> 0) % 9973;
+    S.dayStart = dayStartOf(S); S.vseed = (seed >>> 0) % 9973; S.sab = window.__SPY_SAB__ || pickSab(S.vseed); applySab();
   }
   // batch 2: the top bar and the team as the day began, so the report can show what the day cost
   function dayStartOf(st) {
@@ -51,8 +51,12 @@
   function migrate(t) { return t ? t.replace(/"(lena|mira|ren|kite|nadia|priya|toby)"/g, function (m, k) { return '"' + OLD_IDS[k] + '"'; }).replace(/\b(Lena Novak|Mira Sol|Ren Okafor|Nadia Kowalczyk|Priya Lockwood|Tobias Adeyemi|Lena|Mira|Ren|Kite|Nadia|Priya|Toby)\b/g, function (m) { return OLD_NAMES[m]; }) : t; }
   const OLD_NAMES = { "Lena Novak": "Fiona Macrae", "Mira Sol": "Gareth Pryce", "Ren Okafor": "Tom Hartley", "Nadia Kowalczyk": "Fiona Macrae", "Priya Lockwood": "Gareth Pryce", "Tobias Adeyemi": "Tom Hartley", Lena: "Fiona", Mira: "Gareth", Ren: "Tom", Kite: "Ash", Nadia: "Fiona", Priya: "Gareth", Toby: "Tom" };
   function readJ(key) { try { return JSON.parse(store.get(key) || "null"); } catch (e) { return null; } }
-  function loadJSON(key) { try { const d = JSON.parse(migrate(store.get(key)) || "null"); return d && d.v === 1 && d.S ? d : null; } catch (e) { return null; } }
-  function restore(d) { seed = d.seed; S = d.S; S.chimed = true; twoMeters(S); }
+  // GT-B008: a save is used only if its shape is sane (a valid-JSON save with a bad state used to show "Day x NaN:00" and soft-lock Continue)
+  function sane(x) { const num = function (v) { return typeof v === "number" && isFinite(v); }, obj = function (v) { return v && typeof v === "object" && !Array.isArray(v); };
+    return !!x && obj(x) && num(x.day) && x.day >= 1 && x.day <= 9 && Math.floor(x.day) === x.day && num(x.hour) && x.hour >= 0 && x.hour <= 24 &&
+      obj(x.meters) && num(x.meters.capital) && num(x.meters.service) && obj(x.stress) && obj(x.loyal) && obj(x.done) && Array.isArray(x.roster); }
+  function loadJSON(key) { try { const d = JSON.parse(migrate(store.get(key)) || "null"); return d && d.v === 1 && d.S && sane(d.S) ? d : null; } catch (e) { return null; } }
+  function restore(d) { if (!d || !d.S) return; seed = d.seed; S = d.S; S.chimed = true; twoMeters(S); applySab(); }
   // old saves had four gauges: secrecy and safety fold into Service, public trust becomes the hidden mood
   function twoMeters(st) { const m = st.meters; if (m && m.service == null) { m.service = Math.round(((m.safety || 55) + (m.secrecy || 55)) / 2); m.mood = m.trust == null ? 55 : m.trust; delete m.safety; delete m.secrecy; delete m.trust; } }
   const hh = function (h) { h = h % 24; return (h < 10 ? "0" : "") + h + ":00"; };
@@ -175,7 +179,7 @@
   // round 5: what low Service does, in the game's own numbers: under 30 officers refuse bold plans; every plan's chance moves
   // 1 point per 4 Service from 50 (oddsFor: (svc - 50) / 4), so at 0 it is 12 or 13 points lower. Service alone never ends the game.
   const SVC_WARN = [30, 10];
-  const SVC_FACTS = "Under 30, officers refuse bold plans until they\u2019re rested. Every plan\u2019s chance it works also moves with Service: the lower it is, the less likely every plan is to work. Service on its own can\u2019t get you sacked or end the game; successes and a rested team bring it back.";
+  const SVC_FACTS = "Under 30, officers refuse the highest-risk plans until they\u2019re rested. Every plan\u2019s chance it works also moves with Service: the lower it is, the less likely every plan is to work. Service on its own can\u2019t get you sacked or end the game; successes and a rested team bring it back.";
   const SVC_ALERT = function (x, v) { return "Service has just dropped under " + x + " (now " + v + "). " + SVC_FACTS; };
   const SACK_ALERT = function (t) { return "No.10 trust has just dropped under " + SACK_LOW + " (now " + t + "). " + sackRule(); };
   function barText() {
@@ -273,6 +277,8 @@
     const mine = (S.log || []).filter(function (l) { return l.k === k; }), last = mine[mine.length - 1];
     return last && last.res === "win" ? "proud" : "fresh";
   }
+  // GT-B006: one test for "tired", used by the face, the chip and the Push warning: Tired status, or stress 4 and up
+  function isTired(k) { const st = (S.status || {})[k]; return st === "tired" || st === "wounded" || st === "burned" || S.stress[k] >= 4; }
   function faceSrc(k, c) { const a = AG(k), f = a.faces || {}; return pic(f[c] || ((c === "tired" || c === "injured") && a.tense) || (c === "proud" && a.happy) || a.img); }
   function face(k, mood) {
     const a = AG(k);
@@ -424,7 +430,7 @@
   function coldOpen(diff, tips) {
     store.del(SAVE); [2, 3, 4, 5, 6].forEach(function (d) { store.del(DAYK[d]); });
     // QA round 3: a new game started without the picker (Replay a day > Day 1) keeps the last difficulty and Tips choice
-    const remDiff = PREFS.get("diff"), useDiff = diff || (D.DIFFICULTY[remDiff] && !(remDiff === "hard" && window.REPLAY && !REPLAY.unlocked()) ? remDiff : "standard");
+    const remDiff = PREFS.get("diff"), useDiff = diff || (D.DIFFICULTY[remDiff] && !(remDiff === "hard" && window.REPLAY && !REPLAY.hardUnlocked()) ? remDiff : "standard");
     tips = tips == null ? PREFS.get("tips") !== false : tips !== false; PREFS.set("tips", tips); if (diff) PREFS.set("diff", diff); fresh(useDiff, tips); if (diff) S.diffAsked = true; store.set(DAY1, JSON.stringify({ v: 1, seed: seed, S: S }));
     // the opening film first (if cutscenes are on), then the How it works cards once, then Downing Street and the phone
     const day1 = function () { if (!CINE.maybe("day1", pm0)) pm0(); };
@@ -454,7 +460,7 @@
     const draw = function () {
       meters(); // QA round 3: the top bar shows the new morning (no "Late" chip, today's Service), not last night's
       render('<div class="card dossier" data-screen="diff1">' + LH + '<div class="kicker" style="margin-top:8px">Day 1 is done \u00b7 the rest of the week</div><h2>How hard from here?</h2><p>You played Day 1 on <b>' + esc(D.DIFFICULTY[S.diff || "standard"].name) + "</b>. Keep it, or change it for Days 2 to 6.</p>" +
-        Object.keys(D.DIFFICULTY).map(function (k) { const d = D.DIFFICULTY[k], lock = k === "hard" && window.REPLAY && !REPLAY.unlocked(); return '<button class="card appr' + (pick === k ? " sel" : "") + '" data-d="' + k + '"' + (lock ? " disabled" : "") + '><div class="t">' + d.name + (k === "standard" ? " \u00b7 recommended" : "") + (lock ? " \ud83d\udd12 finish Day 3 to unlock" : "") + '</div><p style="margin:0">' + d.txt + "</p></button>"; }).join("") +
+        Object.keys(D.DIFFICULTY).map(function (k) { const d = D.DIFFICULTY[k], lock = k === "hard" && window.REPLAY && !REPLAY.hardUnlocked(); return '<button class="card appr' + (pick === k ? " sel" : "") + '" data-d="' + k + '"' + (lock ? " disabled" : "") + '><div class="t">' + d.name + (k === "standard" ? " \u00b7 recommended" : "") + (lock ? " \ud83d\udd12 finish Standard to unlock" : "") + '</div><p style="margin:0">' + d.txt + "</p></button>"; }).join("") +
         '</div><div class="sticky-go"><button class="btn primary" id="go">Carry on \u00b7 ' + D.DIFFICULTY[pick].name + "</button></div>", "You can change it again from a new game.");
       document.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { pick = b.getAttribute("data-d"); draw(); }; });
       $("go").onclick = function () { S.diffAsked = true; PREFS.set("diff", pick); if (pick !== S.diff) { shiftStart(S.diff, pick); S.diff = pick; S.kit = Object.assign({}, D.DIFFICULTY[pick].kit); } save("briefing"); next(); };
@@ -470,10 +476,10 @@
   function difficulty() {
     // QA round 1 (N2): the picker starts on the last difficulty played (if it is still open) and the last Tips choice
     let pick = PREFS.get("diff") || "standard", tips = PREFS.get("tips") !== false;
-    if (!D.DIFFICULTY[pick] || (pick === "hard" && window.REPLAY && !REPLAY.unlocked())) pick = "standard";
+    if (!D.DIFFICULTY[pick] || (pick === "hard" && window.REPLAY && !REPLAY.hardUnlocked())) pick = "standard";
     const draw = function () {
       render('<div class="card dossier" data-screen="diff0">' + LH + '<div class="kicker" style="margin-top:8px">Before Day 1 \u00b7 welcome back</div><h2>How hard a week?</h2><p>This sets all six days. You can still change it after Day 1.</p>' +
-        Object.keys(D.DIFFICULTY).map(function (k) { const d = D.DIFFICULTY[k], lock = k === "hard" && window.REPLAY && !REPLAY.unlocked(); return '<button class="card appr' + (pick === k ? " sel" : "") + '" data-d="' + k + '"' + (lock ? " disabled" : "") + '><div class="t">' + d.name + (k === "standard" ? " \u00b7 recommended" : "") + (lock ? " \ud83d\udd12 finish Day 3 to unlock" : k === "hard" ? " \u00b7 unlocked" : "") + '</div><p style="margin:0">' + d.txt + "</p></button>"; }).join("") +
+        Object.keys(D.DIFFICULTY).map(function (k) { const d = D.DIFFICULTY[k], lock = k === "hard" && window.REPLAY && !REPLAY.hardUnlocked(); return '<button class="card appr' + (pick === k ? " sel" : "") + '" data-d="' + k + '"' + (lock ? " disabled" : "") + '><div class="t">' + d.name + (k === "standard" ? " \u00b7 recommended" : "") + (lock ? " \ud83d\udd12 finish Standard to unlock" : k === "hard" ? " \u00b7 unlocked" : "") + '</div><p style="margin:0">' + d.txt + "</p></button>"; }).join("") +
         '<label class="tipsopt"><input type="checkbox" id="tips"' + (tips ? " checked" : "") + "> Show tips (you can switch them off in Settings)</label>" + "</div>" +
         '<div class="sticky-go"><button class="btn primary" id="go">Begin \u00b7 ' + D.DIFFICULTY[pick].name + '</button></div><button class="btn ghost" id="back">Back</button>', "You can change this next time you start a new game.");
       document.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { pick = b.getAttribute("data-d"); draw(); }; });
@@ -495,7 +501,7 @@
     $("go").onclick = function () { chrome(true); meters(); ticker(); briefing(); };
     $("more").onclick = function () { dossier({ tab: "PERSONAL FILE", stamp: "SECRET", kicker: "For C only", title: "You are \u2018C\u2019", img: pic("desk-hub"), alt: "Your desk at Albion House", body: INTRO_FULL }); };
   }
-  const INTRO_FULL = '<p>You are the Chief of <strong>Albion House</strong>, Britain\u2019s foreign intelligence service: the people who run Britain\u2019s spies abroad. Your office looks across the Thames at Westminster. You answer to the Prime Minister, <strong>Eleanor Hale</strong>, at Number 10, and to nobody else.</p>' +      '<p>She has just handed you the morning file in her study. \u201cKeep Britain safe, C. And keep it out of the papers.\u201d</p>' +      '<p>Your Chief of Staff, <strong>Margaret \u201cAsh\u201d Ashby</strong>, runs the building. You have <strong>three officers</strong>, and <strong>one of them is working for the other side</strong>. Watch for small slips.</p>' +      '<p>The day runs from 08:00 to midnight. Careful plans take longer, bold ones are quick. Every case has a deadline, and it gets harder the longer you leave it. Watch two gauges: <b>No.10 trust</b>, which opens the bold plans, and <b>Service</b>, your officers\u2019 safety, loyalty and cover, which makes every plan likelier. The public\u2019s mood shows in the papers.</p>';
+  const INTRO_FULL = '<p>You are the Chief of <strong>Albion House</strong>, Britain\u2019s foreign intelligence service: the people who run Britain\u2019s spies abroad. Your office looks across the Thames at Westminster. You answer to the Prime Minister, <strong>Eleanor Hale</strong>, at Number 10, and to nobody else.</p>' +      '<p>Her call has just ended, and the morning file has come over from No.10 by secure box. \u201cKeep Britain safe, C. And keep it out of the papers.\u201d</p>' +      '<p>Your Chief of Staff, <strong>Margaret \u201cAsh\u201d Ashby</strong>, runs the building. You have <strong>three officers</strong>, and <strong>one of them is working for the other side</strong>. Watch for small slips.</p>' +      '<p>The day runs from 08:00 to midnight. Slower plans are safer, quicker ones are riskier. Every case has a deadline, and it gets harder the longer you leave it. Watch two gauges: <b>No.10 trust</b>, which opens the riskiest plans, and <b>Service</b>, your officers\u2019 safety, loyalty and cover, which makes every plan likelier. The public\u2019s mood shows in the papers.</p>';
 
   // ---------- the brief: the hub of each day ----------
   function remaining() { return S.order.filter(function (id) { return !S.done[id]; }); }
@@ -547,7 +553,7 @@
         risk: risk, late: lt > 0 && !done, soon: !done && lt <= 0 && left <= 2, due: due, left: left, lockT: lockT, lock4: lock4, off: !!(done || noOff || lockT || lock4), why: why, sub: sub };
     });
     FILES = {}; cards.forEach(function (c) { FILES[c.id] = c; });
-    render('<div data-screen="brief"></div><div class="lh paper">HIS MAJESTY\u2019S GOVERNMENT \u00b7 TOP SECRET \u00b7 UK EYES ONLY</div><div class="kicker">' + (S.day >= 4 ? "Day " + S.day + " \u00b7 " + window.AH4.NAMEOF[S.day] : S.day === 3 ? "Day 3 \u00b7 The Green Coat" : S.day === 2 ? "Day 2 \u00b7 Pale Hour" : "Morning brief for C") + (S.day >= 4 && /Albion House/.test(window.AH4.NAMEOF[S.day]) ? "" : " \u00b7 Albion House") + "</div>" + storyLine() + replayCard() + closedNote() + lowTrustCard() + tip("briefing") + (S.day === 3 ? window.AH3.followStrip() : S.day >= 4 ? window.AH4.followStrip() : "") + no10Note() + echoCard() + deskHtml(cards) +
+    render('<div data-screen="brief"></div><div class="lh paper">HIS MAJESTY\u2019S GOVERNMENT \u00b7 TOP SECRET \u00b7 UK EYES ONLY</div><div class="kicker">' + (S.day >= 4 ? "Day " + S.day + " \u00b7 " + window.AH4.NAMEOF[S.day] : S.day === 3 ? "Day 3 \u00b7 The Green Coat" : S.day === 2 ? "Day 2 \u00b7 Pale Hour" : "Morning brief for C") + (S.day >= 4 && /Albion House/.test(window.AH4.NAMEOF[S.day]) ? "" : " \u00b7 Albion House") + "</div>" + storyLine() + overnight() + replayCard() + closedNote() + lowTrustCard() + tip("briefing") + (S.day === 3 ? window.AH3.followStrip() : S.day >= 4 ? window.AH4.followStrip() : "") + no10Note() + echoCard() + deskHtml(cards) +
       (S.day === 2 ? window.AH2.boardButton() : "") + '<button class="linkbtn" id="endday">Call it a day</button>', warnTxt || lowWarn() || "Tap a file to pick it up.");
     if (no10Took() && !S.no10.said && window.VOICE) { S.no10.said = true; save("briefing"); VOICE.play("ash_no10_took"); }
     briefVoice(line.text, line.worried);
@@ -605,6 +611,22 @@
     const t = bits.join(", then ");
     return '<p class="storyline" data-screen-note="story"><b>The story so far:</b> ' + esc(t.charAt(0).toUpperCase() + t.slice(1)) + ".</p>";
   }
+  // Wayne (29 Nov): one small surprise each morning, text only. Fictional, harmless, no effect on the game, and its mood follows where you stand
+  // (good: No.10 trust and Service both 50+). Which of the two lines shows is fixed for the run (the game's seed and the day), so it never changes on a reload.
+  const OVERNIGHT = {
+    1: { good: ["The porter has put the kettle on early and left a note: the lift is working again.", "The morning post has come early. All of it is for someone else, and all of it has been redirected."], low: ["The porter says the lift is out again. Ash has taken the stairs without complaint.", "The morning post is late. The postman blames the rain, and the rain is not available for comment."] },
+    2: { good: ["A box of biscuits has appeared in the kitchen. Nobody will say who sent it, and nobody is asking.", "The window cleaner has finished the third floor. It is, for once, possible to see out."], low: ["The kitchen kettle has broken. The Treasury has been asked to send another, and has not replied.", "The window cleaner has not come. The third floor is still looking out at the same grey."] },
+    3: { good: ["A pigeon is on the third-floor sill with a ring on its leg and a look of great importance. Ash has declined to read the ring.", "Ash has found a working pen in the stationery cupboard. It is being treated as a good sign."], low: ["A pigeon is on the third-floor sill. It has been there since six, and it is looking at the files.", "The stationery cupboard is empty again. Ash is writing the day\u2019s notes on the back of a menu."] },
+    4: { good: ["The switchboard reports a wrong number from the Ministry of Fisheries. They wanted to say thank you for something. Nobody knows what.", "A cup of tea has been left on your desk and is still hot. Nobody saw who."], low: ["The switchboard reports three wrong numbers before eight. Ash suspects the same dialler, and has asked for a new line.", "A cup of tea has been left on your desk and has gone cold. Nobody saw who."] },
+    5: { good: ["Someone has watered the plant on the stairs. It is the first time anybody can remember.", "A pigeon is on the sill again this morning, with a friend."], low: ["The plant on the stairs has finally given up. Ash has put it by the window, in case.", "A pigeon is on the sill again this morning, and has brought nothing."] },
+    6: { good: ["The cleaner has left the building spotless and a note: \u201cGood luck today, C.\u201d", "Ash has put the kettle on and is humming. She will deny it."], low: ["The cleaner has left early, and a note: \u201cMind the stairs. Wet.\u201d", "Ash is on her third cup of tea and has not said a word about it."] }
+  };
+  function overnightText() {
+    const E = OVERNIGHT[S.day]; if (!E) return "";
+    const mood = score(S.meters.capital) >= 50 && svc() >= 50 ? "good" : "low", list = E[mood];
+    return list[(vkey() + S.day) % list.length];
+  }
+  function overnight() { const t = overnightText(); return t ? '<p class="overnight" data-screen-note="overnight"><b>This morning:</b> ' + esc(t) + "</p>" : ""; }
   function echoHeads() { if (S.echoHeadDay === S.day) return; S.echoHeadDay = S.day; echoesOf(S.day - 1).forEach(function (e) { if (e.head && S.heads.indexOf(e.head) < 0) S.heads.push(e.head); }); }
   function echoFiles(k) { return (S.echoes || []).filter(function (E) { return E.k === k; }).slice(-3).map(function (E) { return echoOf(E).file; }); }
   function echoFate(k) { const L = (S.echoes || []).filter(function (E) { return E.k === k; }); return L.length ? echoOf(L[L.length - 1]).fate : ""; }
@@ -657,7 +679,7 @@
     $("sackletter").onclick = sackLetter;
   }
   // batch 2 (N10): the banner in newspaper words; the numbers stay on the replay screen
-  function sackBanner() { const n = S.under10 || 0; return (n >= 3 ? "Third" : "Second") + " night of fury at No.10"; }
+  function sackBanner() { const n = S.under10 || 0; if (S.sackedD6) return "No.10 trust at zero: the Prime Minister has had enough"; return (n >= 3 ? "Third" : "Second") + " night of fury at No.10"; }
   // batch 2 (B7): on a sacked night the day's report is your letter of resignation: today's files and what they cost
   function sackLetter() {
     render('<div data-screen="sackletter" data-music="tense"></div><div class="card dossier eod letter">' + LH + '<div class="kicker">Day ' + S.day + " \u00b7 From C to the Prime Minister \u00b7 by hand, midnight</div>" +
@@ -685,7 +707,7 @@
   // painted header for each case file
   const HEADS = { defector: "clerk", mole: "mole", leak: "fleet", sabotage: "rig", courier: "courier", safehouse: "flat", mole2: "mole", exit: "harwich", bath: "bath", york: "york", watch: "fleet", manchester: "manchester", leak: "letter", recon: "bridge", press: "fleet", swap: "bridge", find: "london", chase: "london", showdown: "fleet", tail: "fleet", cable: "cabletap", exfil: "signal", proof: "signal", faces: "fleet", lie: "york" };
   // ---------- the desk: case files spread out under the lamp ----------
-  const DESK_RANK = { low: 1, med: 2, high: 3 }, RISKW = ["No fieldwork", "Careful plans", "Measured plans", "Bold plans"]; // panel 6 v10: the plans' usual style, not a risk (risk is the dots)
+  const DESK_RANK = { low: 1, med: 2, high: 3 }, RISKW = ["No fieldwork", "Slow plans", "Steady plans", "Quick plans"]; // panel 6 v10: the plans' usual style, not a risk (risk is the dots)
   let FILES = {}; // today's files by id, for the lifted view
   // round 5 (Wayne: "a case aborted before I picked anything"): a file that ran out of time says so, not "Failed", and an overdue
   // file says when it will close
@@ -752,7 +774,7 @@
   function ghNote(t) { return /Grey House/.test(t || "") ? '<p class="ghnote"><b>The Grey House:</b> Varenia\u2019s secret service, our opposite number. Its officers watch, follow and recruit, as we do.</p>' : ""; }
   function caseFile(id) {
     const s = CASES()[id];
-    dossier({ tab: "CASE FILE", stamp: "CONFIDENTIAL", kicker: s.where + " \u00b7 due by " + hh(dueOf(id)), title: s.title, img: "img/h-" + HEADS[id] + ".jpg", alt: "Painting of " + s.where, body: "<p>" + esc(s.brief || "") + "</p>" + ghNote(s.brief), voice: "ash_case_d" + S.day + "_" + id });
+    dossier({ tab: "CASE FILE", stamp: "CONFIDENTIAL", kicker: s.where + " \u00b7 due by " + hh(dueOf(id)), title: s.title, img: "img/h-" + HEADS[id] + ".jpg", alt: "Painting of " + s.where, body: "<p>" + esc(s.brief || "") + "</p>" + jobLine(id) + ghNote(s.brief), voice: "ash_case_d" + S.day + "_" + id });
   }
   function officerFile(k, send) {
     const a = AG(k), st = S.stress[k], v = vetOf(k);
@@ -764,13 +786,17 @@
   // ---------- Day 1 is the tutorial: one lesson per case ----------
   const LESSONS = {
     leak: { n: 1, agent: "Each officer has <b>one strength</b>. Send the one marked \u2713 for this job. Tap <b>File</b> to see the rest.",
-      agentFile: "Each officer has <b>one strength</b>. Open their <b>File</b> and read the first line, then match it to what the case needs.",
-      approach: "Each plan shows its <b>odds</b>, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send.",
-      approachBand: "Each plan shows a <b>rough chance</b>, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send." },
-    defector: { n: 2, agent: "Officers come back tired. Whoever you send now can\u2019t go out again today, so think ahead.", approach: "<b>Careful</b> plans take longer but are safer. <b>Bold</b> ones are quick and can backfire. Watch the deadline." },
+      agentFile: "Each officer has <b>one strength</b>, in the first line of their <b>File</b>. Read what the case will take, then pick the officer whose file sounds like it.",
+      approach: "Each plan shows the chance of a <b>clean</b> success and of a <b>partial</b> one, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send.",
+      approachExact: "Each plan shows the chance of a <b>clean</b> success and of a <b>partial</b> one, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send.",
+      approachBand: "Each plan shows how likely a <b>clean</b> success and a <b>partial</b> one are, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send." },
+    defector: { n: 2, agent: "Officers come back tired. Whoever you send now can\u2019t go out again today, so think ahead.", approach: "<b>Slower</b> plans take longer but are safer. <b>Quicker</b> ones can backfire. Watch the deadline." },
     mole: { n: 3, accuse: "One of your officers is the mole. Open each <b>File</b> and compare it with the clue. The porter\u2019s sighting helps too." },
     sabotage: { n: 4, judge: "Two reports disagree. Choose the one you believe. If you\u2019re wrong, the odds collapse.", agent: "Last lesson: <b>Service</b> is your officers\u2019 health and loyalty. A strong Service lifts every plan\u2019s odds." }
   };
+  // GT-B011: one running number across the whole of Day 1 ("tip 3 of 7"), not one per case (two cards used to both say "1 of 4")
+  const TIPS_ORDER = ["leak.agent", "leak.approach", "defector.agent", "defector.approach", "mole.accuse", "sabotage.judge", "sabotage.agent"].filter(function (x) { const p = x.split("."); return LESSONS[p[0]] && LESSONS[p[0]][p[1]]; });
+  function tipNo(id, step) { const i = TIPS_ORDER.indexOf(id + "." + step); return (i < 0 ? 1 : i + 1) + " of " + TIPS_ORDER.length; }
   // Day 1 lessons are Ash talking you through it: the same line on screen and in your ear, once each
   function lesson(id, step) {
     const L = S.day === 1 && PREFS.get("tips") && LESSONS[id]; if (!L || !L[step]) return "";
@@ -778,7 +804,7 @@
     // play the old "send the one with the tick" recording, which would contradict the screen.
     // The plan lesson has no recording: the screen it described (a dial, a slider) is gone.
     const fileTeach = id === "leak" && step === "agent" && !showFitMark() && L.agentFile;
-    const planTeach = id === "leak" && step === "approach" && (showExactPlan() ? L.approach : L.approachBand);
+    const planTeach = id === "leak" && step === "approach" && (showPick() ? L.approach : showExactPlan() ? L.approachExact : L.approachBand);
     const copy = fileTeach || planTeach || L[step];
     const vid = "tut_" + id + "_" + step, V = !(fileTeach || planTeach) && window.VOICE && VOICE.lines[vid];
     S.tutHeard = S.tutHeard || {};
@@ -787,7 +813,7 @@
       const say = function () { if (!document.querySelector('.lesson[data-v="' + vid + '"]')) return; if ((VOICE.busy() || window.AH_PAUSED) && tries++ < 30) return void setTimeout(say, 500); VOICE.now(vid, { nosub: true }); };
       setTimeout(say, FAST ? 0 : 700);
     }
-    return '<div class="lesson ash-tip" data-v="' + vid + '"><img class="portrait" src="' + pic("ash") + '" alt=""><span class="lt"><b>Ash \u00b7 tip ' + L.n + " of 4</b>" + (V ? esc(V.text) : copy) + "</span></div>";
+    return '<div class="lesson ash-tip" data-v="' + vid + '"><img class="portrait" src="' + pic("ash") + '" alt=""><span class="lt"><b>Ash \u00b7 tip ' + tipNo(id, step) + "</b>" + (V ? esc(V.text) : copy) + "</span></div>";
   }
 
   const CUES = { tail: "cue_tail", cable: "cue_cable", exfil: "cue_exfil", chase: "cue_chase", swap: "cue_swap", showdown: "cue_showdown", interro: "cue_interro", leak: "cue_leak", accuse: "cue_accuse", mole2: "cue_accuse" };
@@ -850,22 +876,41 @@
       document.querySelectorAll("[data-r]").forEach(function (b) { b.onclick = function () { pick = b.getAttribute("data-r"); $("go").onclick(); }; });
       $("go").onclick = function () {
         const a = D.RECRUITS[pick]; S.roster.push(pick); S.stress[pick] = a.stress; S.loyal[pick] = a.loyalty;
-        S.pendingRecruit--; advance(1); S.heads.push("Whitehall job advert draws \u2018unusual\u2019 applicants"); FEEL.buzz("stamp"); briefing();
+        S.pendingRecruit--; advance(1); S.heads.push("Whitehall job advert draws \u2018unusual\u2019 applicants"); FEEL.buzz("stamp"); if (window.SFX && SFX.stamp) SFX.stamp(); briefing();
       };
       $("skip").onclick = function () { S.pendingRecruit = 0; briefing(); };
     };
     draw();
   }
-  function rest(st) { const o = {}; Object.keys(st || {}).forEach(function (k) { if (st[k] === "wounded") o[k] = "tired"; else if (st[k] === "burned") o[k] = "burned"; }); return o; }
+  // GT-B003: a Push's Tired lasts. An officer pushed today (S.tiredOn[k] === today) comes back Tired tomorrow; a wound heals to Tired for a day.
+  function rest(st, tiredOn, today) { const o = {}; Object.keys(st || {}).forEach(function (k) { if (st[k] === "wounded") o[k] = "tired"; else if (st[k] === "burned") o[k] = "burned"; else if (st[k] === "tired" && tiredOn && tiredOn[k] === today) o[k] = "tired"; }); return o; }
   function loseOfficer(k, why) { S.roster = S.roster.filter(function (x) { return x !== k; }); S.lost[k] = why; S.pendingRecruit++; }
 
   // ---------- Day 1: the cable judgement ----------
+  // Wayne (29 Nov, decision 5): which port is the real target, which is the decoy, and which report is the trustworthy one change every run.
+  // Variant A: the agent's man (paid twice) points at the decoy, the intercept at the truth. Variant B: the other way round. The clues in Ash's
+  // line and the reports' own words match, so a careful reader can always work it out. Seeded from the game's seed and saved in S.sab.
+  function pickSab(v) {
+    const names = Object.keys(D.PLACES), t = names[v % names.length], others = names.filter(function (n) { return n !== t; });
+    return { truth: t, decoy: others[Math.floor(v / names.length) % others.length], variant: Math.floor(v / 12) % 2 ? "B" : "A" };
+  }
+  function sab() { return (S && S.sab) || { truth: D.TRUTH, decoy: "Bergen", variant: "A" }; }
+  function sabReports() {
+    const z = sab(), A = z.variant !== "B", asset = A ? z.decoy : z.truth, inter = A ? z.truth : z.decoy;
+    return [
+      { id: asset, alt: false, src: "Agent report \u00b7 via Gareth", grade: "Usually reliable", q: "\u201cThey go for the " + asset + " landing station. Tonight, after the shift change. I saw the van myself.\u201d" },
+      { id: inter, alt: true, src: "Intercept \u00b7 single source", grade: "Unconfirmed", q: A ? "\u201cLet the English watch " + z.decoy + ". The real work is at the " + z.truth + " hub.\u201d" : "\u201cSomething is planned for " + z.decoy + " tonight. I can\u2019t place the voice.\u201d" }
+    ];
+  }
+  function sabAsh() { return sab().variant === "B" ? "They can\u2019t both be right. Gareth\u2019s man has only ever been paid by us, and he saw the van himself. The intercept is thin, and I can\u2019t place the voice." : "They can\u2019t both be right. Gareth\u2019s man has been good to us before. But he was paid twice this month, and not only by us. The intercept is thin, but it\u2019s their own voice."; }
+  // the case card's own title and pin follow the two ports in play
+  function applySab() { const c = D.SITS1 && D.SITS1.sabotage; if (!c) return; const r = sabReports(), pl = D.PLACES[r[0].id] || [49, 33]; c.where = r[0].id + " or " + r[1].id + "?"; c.x = pl[0]; c.y = pl[1]; }
   function judgement() {
     let sel = null;
     const draw = function () {
       render('<div class="kicker">Your judgement \u00b7 the cable threat</div><h2>Two reports. One truth.</h2>' +
-        (window.VOICE ? (VOICE.once("ash_judge_sab"), "") : "") + ash("They can\u2019t both be right. Gareth\u2019s man has been good to us before. But he was paid twice this month, and not only by us. The intercept is thin, but it\u2019s their own voice.", true) + lesson("sabotage", "judge") +
-        '<div class="reports">' + D.REPORTS.map(function (r, i) {
+        (window.VOICE && sab().variant !== "B" ? (VOICE.once("ash_judge_sab"), "") : "") + ash(sabAsh(), true) + lesson("sabotage", "judge") +
+        '<div class="reports">' + sabReports().map(function (r, i) {
           return (i ? '<div class="vs">\u2014 OR \u2014</div>' : "") + '<button class="card report' + (r.alt ? " alt" : "") + (sel === r.id ? " sel" : "") + '" data-r="' + r.id + '"><div class="src"><span>' + r.src + '</span><span class="rel">' + r.grade + '</span></div><div class="q">' + r.q + '</div><div class="chips"><span class="chip">Defend ' + r.id + "</span></div></button>";
         }).join("") +
         '<div class="vs">\u2014 OR \u2014</div><button class="card report' + (sel === "split" ? " sel" : "") + '" data-r="split"><div class="src"><span>Hedge your bets</span><span class="rel">Thinner everywhere</span></div><div class="q">Split your people between both sites.</div><div class="chips"><span class="chip risk-med">Lower odds at both</span><span class="chip risk-low">Can\u2019t be wholly wrong</span></div></button></div>' +
@@ -899,15 +944,15 @@
     // Difficulty review (Standard): Days 5-6 were a freebie for competent/expert play because
     // Service and Act 2 wins snowball. A modest, visible late-week cut restores tension
     // without touching Day 1 or Easy/Hard spacing.
-    if (S.diff === "standard" && S.day >= 5) add("The week tightens", -8);
+    if (S.diff !== "easy" && S.day >= 5) add("The week tightens", S.diff === "hard" ? -12 : -8); // GT-B004: Hard tightens harder, so skilled play finds it harder than Standard
     if (flyOn()) add("The team\u2019s flying", 5);
     let o = base + P.reduce(function (t, p) { return t + p[1]; }, 0);
-    if (id === "sabotage") { if (S.belief === "split") { add("Split teams", -12); o -= 12; } else if (S.belief !== D.TRUTH) { const cap = Math.min(o, 12); add("Wrong site", cap - o); o = cap; } }
+    if (id === "sabotage") { if (S.belief === "split") { add("Split teams", -12); o -= 12; } else if (S.belief !== sab().truth) { const cap = Math.min(o, 12); add("Wrong site", cap - o); o = cap; } }
     return { odds: Math.max(5, Math.min(92, Math.round(o))), base: Math.round(base), parts: P };
   }
   function traitsOf(k) { return window.FUN ? FUN.traits(k) : D.TRAITS[k] || []; }
   function oddsFor(id, k, a, kitId) { return oddsParts(id, k, a, kitId).odds; }
-  function weekTight() { return S.diff === "standard" && S.day >= 5 ? -8 : 0; }
+  function weekTight() { return S.day >= 5 ? (S.diff === "standard" ? -8 : S.diff === "hard" ? -12 : 0) : 0; }
   // the live-op call: what each answer costs and pays. One source for the buttons and for resolve().
   // The numbers live in opmodel.js, shared with the buttons (ops.js) and the balance sim (test/op-balance-sim.mjs).
   const OPM = window.OPMODEL, OPT = OPM.OPT, TRAP = OPM.TRAP;
@@ -938,7 +983,7 @@
       abort: Object.assign({}, OPT.abort, { loyalGain: Math.min(5, lo + (OPT.abort.loyal || 0)) - lo }) };
   }
   function statusName(k) { const st = (S.status || {})[k]; return st ? { tired: "Tired", wounded: "Wounded", burned: "Burned" }[st] || "" : ""; }
-  function statusMod(k) { const st = (S.status || {})[k]; return st === "tired" ? -8 : st === "wounded" ? -15 : 0; }
+  function statusMod(k) { const st = (S.status || {})[k]; return st === "tired" ? -OPT.push.tiredOdds : st === "wounded" ? -15 : 0; }
   // the officer's own pick: the approach they rate best. Choosing another overrules them.
   function recIdx(id, k) { let best = -1, bo = -1; CASES()[id].approaches.forEach(function (a, i) { if (lockOf(a)) return; const o = oddsFor(id, k, a, null); if (o > bo) { bo = o; best = i; } }); return best; }
   // why a Day 2 plan is locked, in plain words, and whether pinning a clue on the board would open it
@@ -957,7 +1002,12 @@
   function hoursFor(k, a, kitId) { return Math.max(1, HRS[a.risk] - (AG(k).quirk === "quick" ? 1 : 0) + (kitId ? D.KIT[kitId].hours || 0 : 0)); }
 
   // one officer: face, name, one clear strength. The stat bars live in their file (tap File).
+  // GT-B002: the first line of a file is a habit or a record that hints at the jobs the officer suits; the case brief hints back in matching words
   function strengthOf(k) { const a = AG(k); return a.strength || a.quirkTxt || a.role; }
+  function jobLine(id) {
+    const t = D.JOBS[id]; if (!t) return "";
+    return '<p class="needs"><b>What it will take:</b> ' + esc(t) + "</p>";
+  }
   function vetOf(k) { return (S.vet && S.vet[k]) || 0; }
   function agentCard(k, extra, sel, disabled, attr) {
     const a = AG(k), st = S.stress[k], v = vetOf(k);
@@ -967,7 +1017,7 @@
   function badges(k) { return '<div class="badges">' + traitsOf(k).map(function (t) { return '<span class="badge' + (t.v < 0 ? " neg" : "") + (t.grown ? " grown" : "") + '" title="' + esc(t.tx) + '">' + esc(t.n) + "</span>"; }).join("") + "</div>"; }
   // While a file is dragged, a small chip on the case shows the same preview the old dial used:
   // a word band on Standard, an exact % on Easy and Hard. The rest of the time the case and the tray sit together, with no gap.
-  function previewLabel(r) { return !r ? "" : (showExactPreview() ? (r.odds + "%") : previewBand(r.odds)); }
+  function previewLabel(r) { return !r ? "" : chanceBoth(r.odds); }
   function setDragChip(r) {
     const zone = $("dropzone"), chip = $("dragchip"); if (!zone || !chip) return;
     if (!r) { zone.classList.remove("dragging"); chip.hidden = true; chip.textContent = ""; return; }
@@ -994,20 +1044,28 @@
   // Easy (and Hard) keep the green tick and the exact drag-preview %. Standard never
   // shows either, including on Day 1, so the player has to read the officers' files
   // rather than follow a mark or shop a percentage.
-  function showFitMark() { return S.diff !== "standard"; }
+  // Wayne (29 Nov): the tick, the starred plan, Ash\u2019s \u201cIf it were me\u201d line and the Overrules chip are Easy only
+  function showFitMark() { return S.diff === "easy"; }
+  function showPick() { return S.diff === "easy"; }
   function fitMark(id, k) { return !!(id && k && showFitMark() && AG(k).good && AG(k).good.indexOf(id) >= 0); }
   function showExactPreview() { return S.diff !== "standard"; }
   // A separate hook from the drag preview so a before-sim against an older build
   // still treats plan chips as exact percentages (the hook is missing there).
   function showExactPlan() { return S.diff !== "standard"; }
+  // Wayne (29 Nov, decision 3): a plan shows the chance of a CLEAN success and of a PARTIAL one, separately, so the number shown is the one
+  // that matches the best outcome (clean = 70% of "it works", partial = the other 30%). One scale, both chances: 49%+ Good chance, 28%+ Even.
+  function cleanOf(p) { return Math.round(p * 0.7); }
+  function partOf(p) { return p - cleanOf(p); }
+  function bandPct(x) { return x >= 49 ? "Good chance" : x >= 28 ? "Even" : "Long shot"; }
+  function previewBand(p) { return bandPct(cleanOf(p)); }
+  function chanceBoth(p, suffix) { return showExactPlan() ? "Clean " + cleanOf(p) + "% \u00b7 Partial " + partOf(p) + "%" + (suffix || "") : "Clean: " + previewBand(p) + " \u00b7 Partial: " + bandPct(partOf(p)); }
   function oddsChip(p, suffix) {
-    return '<span class="chip odds">' + (showExactPlan() ? (p + "%" + (suffix || "")) : previewBand(p)) + "</span>";
+    return '<span class="chip odds">' + chanceBoth(p, suffix) + "</span>";
   }
-  function previewBand(p) { return p >= 70 ? "Good chance" : p >= 40 ? "Even" : "Long shot"; }
   function unlockedApproaches(id) {
     return (CASES()[id].approaches || []).filter(function (a) { return !lockOf(a); });
   }
-  function chaseFitMark() { return S.diff !== "standard"; }
+  function chaseFitMark() { return S.diff === "easy"; }
   function officerTile(k, id) {
     const a = AG(k), fit = fitMark(id, k), c = condOf(k);
     return '<div class="otile c-' + c + (fit ? " fit" : "") + '" data-a="' + k + '" role="button" tabindex="0" aria-label="Open ' + esc(a.name) + '\u2019s file. ' + CONDW[c] + '">' +
@@ -1054,7 +1112,7 @@
     const showFit = S.day === 1 && !S.fitTip && S.tips && PREFS.get("tips") && !/[?&]nocoach=1/.test(location.search);
     if (showFit) S.fitTip = true;
     const fitTip = showFit ? '<div class="tip ashtip" id="fittip" data-tip="fit"><b>Ash</b><span>Who you send matters more than the plan. Read their file before you choose.</span><button type="button" class="tipx" data-tipx="fit" aria-label="Dismiss tip">Got it</button></div>' : "";
-    render('<div data-screen="officer-pick"><div class="casefile manila" id="dropzone"><span class="cftab">' + fileNo(id) + '</span><span class="cfstamp">SECRET</span>' + chead(id) + '<div class="casehead"><div class="kicker">' + esc(s.where) + " \u00b7 by " + hh(dueOf(id)) + (lt ? " \u00b7 " + lt + "h LATE" : "") + '</div><h2>' + esc(s.title) + '</h2><p class="brief">' + esc(s.brief) + (id === "sabotage" ? " <strong>You\u2019re defending: " + (S.belief === "split" ? "both sites" : S.belief) + ".</strong>" : "") + '</p><p class="redline">Source: <span class="redact">\u2588\u2588\u2588\u2588\u2588\u2588</span> \u00b7 Ref <span class="redact">\u2588\u2588\u2588\u2588</span> \u00b7 Seen by C only</p><div class="dropme">Drop a file here</div><span id="dragchip" class="chip odds dragchip" hidden aria-live="polite"></span></div></div>' + lesson(id, "agent") + fitTip +
+    render('<div data-screen="officer-pick"><div class="casefile manila" id="dropzone"><span class="cftab">' + fileNo(id) + '</span><span class="cfstamp">SECRET</span>' + chead(id) + '<div class="casehead"><div class="kicker">' + esc(s.where) + " \u00b7 by " + hh(dueOf(id)) + (lt ? " \u00b7 " + lt + "h LATE" : "") + '</div><h2>' + esc(s.title) + '</h2><p class="brief">' + esc(s.brief) + (id === "sabotage" ? " <strong>You\u2019re defending: " + (S.belief === "split" ? "both sites" : S.belief) + ".</strong>" : "") + '</p>' + jobLine(id) + '<p class="redline">Source: <span class="redact">\u2588\u2588\u2588\u2588\u2588\u2588</span> \u00b7 Ref <span class="redact">\u2588\u2588\u2588\u2588</span> \u00b7 Seen by C only</p><div class="dropme">Drop a file here</div><span id="dragchip" class="chip odds dragchip" hidden aria-live="polite"></span></div></div>' + lesson(id, "agent") + fitTip +
       '<h3 class="question">Who do you send?</h3><div class="otray">' + free.map(function (k) { return officerTile(k, id); }).join("") + '</div><button class="linkbtn" id="back">Back to the desk</button></div>',
       "Tap a file to read it. Tap Send, or drag the file onto the case, to send them.");
     dragSend(id, function (k) { approach(id, k); });
@@ -1076,8 +1134,8 @@
   // Standard starts with nothing chosen (the star is flavour, not a default); Easy and Hard start on the officer's own pick.
   function approach(id, k) {
     const s = CASES()[id];
-    let sel = showExactPlan() ? recIdx(id, k) : -1, kit = null, kitOpen = false, drawn = false;
-    if (showExactPlan() && sel < 0) sel = s.approaches.findIndex(function (a) { return !lockOf(a); });
+    let sel = showPick() ? recIdx(id, k) : -1, kit = null, kitOpen = false, drawn = false;
+    if (showPick() && sel < 0) sel = s.approaches.findIndex(function (a) { return !lockOf(a); });
     const draw = function () {
       const rec = recIdx(id, k), fails = (D.FAILS || {})[id] || [];
       const opts = s.approaches.map(function (a, i) {
@@ -1086,7 +1144,7 @@
         const card = '<button class="card appr' + (on ? " sel" : "") + (locked ? " locked" : "") + '" data-i="' + i + '"' + (locked ? " disabled" : ' aria-pressed="' + on + '"') + '><div class="t">' + (locked ? "\ud83d\udd12 " : "") + esc(a.t) + '</div><p style="margin:0">' + esc(a.d) + "</p>" +
           (lk === "pm" ? '<div class="chips"><span class="chip risk-high">Needs No.10 trust ' + a.pm + " (now " + S.meters.capital + "/100)</span></div>" :
             lk === "svc" ? '<div class="chips"><span class="chip risk-high svclock">Won\u2019t go \u00b7 Service ' + svc() + "/100, needs " + SVC_LOW + '</span></div><div class="refuse">' + esc(first(k)) + ": \u201c" + REFUSE + "\u201d</div>" : locked ? '<div class="lockwhy">' + lockHint(a) + "</div>" :
-            '<div class="chips">' + oddsChip(oddsFor(id, k, a, kit)) + '<span class="chip time' + (ends > dueOf(id) ? " over" : "") + '">\u23f1 ' + h + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (flyOn() ? '<span class="chip fly">The team\u2019s flying</span>' : "") + (i === rec ? '<span class="chip rec">\u2605 ' + first(k) + "\u2019s pick</span>" : on ? '<span class="chip risk-high">Overrules ' + first(k) + "</span>" : "") + (S.day === 3 ? window.AH3.chips(id, k, a) : "") + "</div>" + failLine(a.loss, fails[i] || "Nothing goes to plan.", kit)) + "</button>";
+            '<div class="chips">' + oddsChip(oddsFor(id, k, a, kit)) + '<span class="chip time' + (ends > dueOf(id) ? " over" : "") + '">\u23f1 ' + h + "h</span>" + (a.pm ? '<span class="chip pmchip">No.10 signed off</span>' : "") + (flyOn() ? '<span class="chip fly">The team\u2019s flying</span>' : "") + (showPick() ? (i === rec ? '<span class="chip rec">\u2605 ' + first(k) + "\u2019s pick</span>" : on ? '<span class="chip risk-high">Overrules ' + first(k) + "</span>" : "") : "") + (S.day === 3 ? window.AH3.chips(id, k, a) : "") + "</div>" + failLine(a.loss, fails[i] || "Nothing goes to plan.", kit)) + "</button>";
         const send = on ? closeWarn(id, ends) + '<button type="button" class="btn primary sendbtn" id="go">Send ' + esc(first(k)) + "</button>" : "";
         return '<div class="plan' + (on ? " open" : "") + '">' + card + send + "</div>";
       }).join("");
@@ -1095,7 +1153,7 @@
         return '<button class="kit' + (on ? " on" : "") + '" data-kit="' + key + '"' + (n ? "" : " disabled") + '><span class="ki">' + D.KIT[key].icon + '</span><span class="kn">' + D.KIT[key].name + '</span><span class="kt">' + D.KIT[key].txt + '</span><span class="ks">' + (on ? "Packed" : "\u00d7" + n) + "</span></button>";
       }).join("");
       const kitRow = S.day === 1 ? "" : '<button type="button" class="kittoggle" id="kitt" aria-expanded="' + kitOpen + '">\ud83e\uddf3 Kit: ' + (kit ? D.KIT[kit].name : "none packed") + ' <span>' + (kitOpen ? "Hide" : "Pack one") + "</span></button>" + (kitOpen ? '<div class="kits">' + kits + "</div>" : "");
-      render('<div data-screen="approach"><div class="ash-note card slimnote">' + face(k) + '<div class="note"><div class="who">' + esc(AG(k).name) + " " + condChip(k, "inline") + '</div><span class="tx">' + (S.stress[k] >= 4 ? "I can do it, C. Just not the loud way. I\u2019m running on empty." : rec >= 0 ? "If it were me, I\u2019d go with \u2018" + esc(s.approaches[rec].t) + "\u2019." : "How do you want it played?") + "</span></div></div>" + lesson(id, "approach") +
+      render('<div data-screen="approach"><div class="ash-note card slimnote">' + face(k) + '<div class="note"><div class="who">' + esc(AG(k).name) + " " + condChip(k, "inline") + '</div><span class="tx">' + (S.stress[k] >= 4 ? "I can do it, C. Just not the loud way. I\u2019m running on empty." : showPick() && rec >= 0 ? "If it were me, I\u2019d go with \u2018" + esc(s.approaches[rec].t) + "\u2019." : "How do you want it played?") + "</span></div></div>" + lesson(id, "approach") +
         '<h3 class="question">How do they play it?</h3>' + kitRow + opts + (S.day === 2 && window.AH2 && AH2.boardThen && s.approaches.some(function (a) { return lockOf(a) === "needs" && canUnlock(a); }) ? '<button type="button" class="btn ghost" id="toboard">\ud83d\udccc Open the evidence board</button>' : "") +
         '<button class="linkbtn" id="back">Send someone else</button></div>',
         S.day === 1 ? "Tap a plan, then Send." : "", drawn);
@@ -1151,7 +1209,8 @@
   function riskTag(n) { return '<span class="riskdots" role="img" aria-label="risk ' + n + ' of 5">' + riskDots(n) + "</span>"; }
   // round 8 (B3): a modifier in plain words, no % ("Helps a lot at the barrier"); the exact number stays in Show the maths
   function effTx(v, where) { return (v >= 0 ? "Helps" : "Hurts") + (Math.abs(v) >= 10 ? " a lot" : "") + (where ? " " + where : ""); }
-  function chanceTx(p) { return p >= 70 ? "Good chance" : p >= 50 ? "Fair chance" : p >= 30 ? "Long shot" : "Very long shot"; }
+  // GT-B019: one word-band scale for the whole game (plan chips, drag chip, result cards, Act 2): Long shot / Even / Good chance
+  function chanceTx(p) { return previewBand(p); }
   const sgn = function (n) { return n > 0 ? "+" + n : n < 0 ? "\u2212" + Math.abs(n) : "\u00b10"; };
   // panel 6 v11 (AAR item 7): the officer's own pronouns on the result card, never "they" for one person
   // (same people as ops.js W.pron: Ada she/her, Hollis he/his; anyone else, e.g. Sam, by name)
@@ -1177,9 +1236,9 @@
       if (!showExactPlan()) {
         if (L.base == null) return previewBand(L.odds) + ".";
         const b = previewBand(L.base), a = previewBand(L.odds);
-        return b === a ? "Chance stayed " + b + "." : "Chance it works: " + b + " \u2192 " + a + ".";
+        return b === a ? "Clean chance stayed: " + b + "." : "Clean chance: " + b + " \u2192 " + a + ".";
       }
-      return L.base == null ? "Chance it works " + L.odds + "%." : L.base === L.odds ? "Chance it works stayed " + L.odds + "%." : "Chance it works " + L.base + "% \u2192 " + L.odds + "% (" + callParts(L).map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + ").";
+      return L.base == null ? "Clean chance " + cleanOf(L.odds) + "%." : cleanOf(L.base) === cleanOf(L.odds) ? "Clean chance stayed " + cleanOf(L.odds) + "%." : "Clean chance " + cleanOf(L.base) + "% \u2192 " + cleanOf(L.odds) + "% (the working is under Show the maths).";
     };
     let what;
     // A pull-out never rolls the plan, so a chance or a risk rating on this line is confusing. Just say they came home.
@@ -1203,7 +1262,7 @@
   }
   function oddsNote(L, k, abort) {
     const st = oddsSteps(L, k), cp = abort ? [] : callParts(L);
-    return "Chance it works: " + st.map(function (x, i) { return i ? x[0] + " " + sgnPct(x[1]) : x[0] + " " + x[1] + "%"; }).join(", ") + (st.length > 1 ? " = " + L.base + "%" : "") + (abort ? " when you pulled out." : cp.length ? " before the call; " + cp.map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + " = " + L.odds + "%." : " before the call, and the call kept them there.");
+    const fin = abort ? L.base : L.odds, out = "Chance it works: " + st.map(function (x, i) { return i ? x[0] + " " + sgnPct(x[1]) : x[0] + " " + x[1] + "%"; }).join(", ") + (st.length > 1 ? " = " + L.base + "%" : "") + (abort ? " when you pulled out." : cp.length ? " before the call; " + cp.map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + " = " + L.odds + "%." : " before the call, and the call kept them there."); return out + " Of that, a clean success is " + cleanOf(fin) + "% and a partial " + partOf(fin) + "%.";
   }
   // Show the maths: each gauge's parts add up to the result line
   function mathsBox(M, cc, op, k) {
@@ -1220,13 +1279,19 @@
     const notes = [];
     if (S.diff !== "hard" && L.base != null) notes.push(oddsNote(L, k, !!op.abort));
     if (S.diff !== "hard" && op.push && L.res === "loss") notes.push("The chance " + esc(first(k)) + "\u2019s cover would be blown was " + L.burnP + "%.");
-    if (L.floor) notes.push("A pushed win always pays at least No.10 trust +" + OPT.push.winMin.capital + " and Service +" + OPT.push.winMin.service + ".");
+    if (L.floor) { const wm = op.push ? OPT.push.winMin : OPT.hold.winMin; notes.push("A " + (op.push ? "pushed" : "held") + " win always pays at least No.10 trust +" + wm.capital + " and Service +" + wm.service + "."); }
     if (bk) notes.push("Closed cases win the Prime Minister back.");
     if (dt - cT - pT - bk || dv - cS - pS - mo) notes.push("The top bar runs from 0 to 100: anything past either end is lost.");
     return '<details class="maths"><summary>Show the maths</summary><div class="sums">' + rows + "</div>" + notes.map(function (t) { return '<p class="mnote">' + t + "</p>"; }).join("") +
       '<p class="mnote">' + SVC_NOTE.trim() + ' <button type="button" class="linkbtn svchelp" data-svchelp="1">How Service works</button></p></details>';
   }
-  const wrongSiteOf = function (id) { return id === "sabotage" && S.belief && S.belief !== D.TRUTH && S.belief !== "split"; };
+  // GT story audit: the one place the roll becomes a result, and what the radio may say before the result card does
+  const rollRes = function (odds, r) { return r < odds * 0.7 ? "win" : r < odds ? "mixed" : "loss"; };
+  function rollOutcome(id, k, a, kitId, trap, choice, roll) {
+    if (choice === "abort" || wrongSiteOf(id)) return "loss";
+    const T = opTerms(id, k, a, kitId, !!trap); return rollRes(T[choice === "push" ? "push" : "hold"].odds, roll);
+  }
+  const wrongSiteOf = function (id) { return id === "sabotage" && S.belief && S.belief !== sab().truth && S.belief !== "split"; };
   // the delta a case's result puts through apply() (before the radio call's own price): one place, used by resolve() and the
   // buttons' worst cases (opLoss), so what the button says is what happens
   function caseDelta(id, k, a, kitId, op, res) {
@@ -1246,10 +1311,16 @@
     // panel 6 v15 (Wayne): a clean win never shows a loss. Some plans trade No.10 trust or secrecy for public goodwill (the
     // Embassy route: trust +8, No.10 \u22126, secrecy \u221210), and a mismatched officer drains Service; on a win shape() keeps
     // No.10 trust and Service at zero or better (the goodwill still lands). Partials and losses keep the real costs.
+    // GT-B015: a pushed (or held) win is exactly winX times the plan's own win as the top bar shows it (it read "4 -> 11"
+    // because x3 was applied before the rounding): the shown plan gain is the one that gets multiplied
+    if (res === "win" && wx !== 1) { const plain = fold(caseDelta(id, k, a, kitId, {}, "win")), got = fold(delta);
+      ["capital", "service"].forEach(function (m) { if ((plain[m] || 0) > 0) { const want = plain[m] * wx; if ((got[m] || 0) !== want) delta[m] = (delta[m] || 0) + want - (got[m] || 0); } }); }
     if (res === "win") Object.defineProperty(delta, "win", { value: true });
     // QA round 4 (Wayne's TestFlight shot): a pushed win on a plan whose gains are off the top bar (the Embassy route) showed
     // "gains x3" with both meters unchanged. A pushed win now always pays at least OPT.push.winMin on the top bar.
-    if (res === "win" && op.push && OPT.push.winMin) { const f = fold(delta), mn = OPT.push.winMin; let up = false;
+    // Wayne (29 Nov, decision 4): a held win pays a small positive too (the Embassy route's Hold best case used to change nothing)
+    const wmin = op.push ? OPT.push.winMin : op.hold ? OPT.hold.winMin : null;
+    if (res === "win" && wmin) { const f = fold(delta), mn = wmin; let up = false;
       ["capital", "service"].forEach(function (m) { if ((f[m] || 0) < mn[m]) { delta[m] = (delta[m] || 0) + mn[m] - (f[m] || 0); up = true; } });
       if (up) Object.defineProperty(delta, "floor", { value: true }); }
     return delta;
@@ -1284,15 +1355,15 @@
     if (callOdds != null) op.mod = callOdds - cl95(base0);
     const trapMod = trapOn ? trapOdds - callOdds : 0;
     S.lastWhy = { id: id, k: k, fit: AG(k).good.indexOf(id) >= 0, rec: recIdx(id, k) === CASES()[id].approaches.indexOf(a), parts: oddsParts(id, k, a, kitId).parts.concat(cc && S.diff !== "hard" ? [] : op.mod ? [[op.push ? "Pushed on" : op.hold ? "Held: the trail cooled" : "Your call on the radio", op.mod]] : []).concat((!cc || S.diff === "hard") && trapMod ? [["Signs of a trap", trapMod]] : []).concat((!cc || S.diff === "hard") && (op.push || op.hold) && driftOf(id, k) ? [["What was happening on the ground", driftOf(id, k)]] : []) }; // QA round 4: off Hard, a live op's call, trap and drift are listed on the Odds line instead (Hard's line has dots, not numbers)
-    const s = CASES()[id], kitD = op.abort ? { soft: true } : kitId ? D.KIT[kitId] : {}, raw = oddsFor(id, k, a, kitId), drift = op.push || op.hold ? driftOf(id, k) : 0, odds = trapOdds != null ? trapOdds : cl95(raw + drift + (op.mod || 0)), hrs = hoursFor(k, a, kitId), r = rnd() * 100;
-    let res = r < odds * 0.7 ? "win" : r < odds ? "mixed" : "loss";
+    const s = CASES()[id], kitD = op.abort ? { soft: true } : kitId ? D.KIT[kitId] : {}, raw = oddsFor(id, k, a, kitId), drift = op.push || op.hold ? driftOf(id, k) : 0, odds = trapOdds != null ? trapOdds : cl95(raw + drift + (op.mod || 0)), hrs0 = hoursFor(k, a, kitId), hrs = op.abort ? Math.max(1, Math.round(hrs0 / 2)) : hrs0, r0 = rnd() * 100, r = op.roll != null ? op.roll : r0; // GT-B007: a live op's roll is made when it starts
+    let res = rollRes(odds, r);
     if (op.abort) res = "loss";
     const wrongSite = wrongSiteOf(id);
     if (wrongSite) res = "loss"; // the wrong site: the real target goes dark whatever happens where we were
     if (window.__SPY_FORCE__) res = window.__SPY_FORCE__;
     const delta = caseDelta(id, k, a, kitId, op, res); // before the officer's stress and loyalty move (the officer's own pick is read from them)
     if (flyOn()) S.flyDay = S.day; // the +5% is spent on the first plan sent today (QA round 4: after caseDelta, so the officer's own pick, and the Best case built on it, read the same odds the buttons did)
-    if (kitId) S.kit[kitId]--;
+    if (kitId && !op.abort) S.kit[kitId]--; // GT-B018: pulled out before it was used: the kit item stays in the bag
     const st0 = S.stress[k], lo0 = S.loyal[k], over = recIdx(id, k) !== s.approaches.indexOf(a), worked = st0 >= 4;
     const fitK = AG(k).good.indexOf(id) >= 0, recK = !over; // for the log (the Service side is in caseDelta)
     S.styles = S.styles || { low: 0, med: 0, high: 0 }; S.styles[a.risk]++;
@@ -1318,9 +1389,9 @@
     if (window.FUN) FUN.xp(k, res);
     let head = s.head[res], note = "";
     if (id === "sabotage") {
-      if (S.belief === D.TRUTH) note = "You read it right: Bergen was bait.";
-      else if (S.belief === "split") note = "Hedging thinned the Bergen team, but Rotterdam was covered.";
-      else { note = "Bergen was bait. While we watched the north, Rotterdam went dark."; head = "Blackout at Rotterdam data hub; Bergen \u2018a decoy\u2019, say insiders"; }
+      if (S.belief === sab().truth) note = "You read it right: " + sab().decoy + " was bait.";
+      else if (S.belief === "split") note = "Hedging thinned the " + sab().decoy + " team, but " + sab().truth + " was covered.";
+      else { note = sab().decoy + " was bait. While we watched " + (S.belief && S.belief !== "none" ? S.belief : "the wrong port") + ", " + sab().truth + " went dark."; head = "Blackout at " + sab().truth + " data hub; " + sab().decoy + " \u2018a decoy\u2019, say insiders"; }
     }
     if (S.day === 2) note = (note + " " + window.AH2.afterCase(id, res)).trim();
     if (S.day === 3) note = (note + " " + window.AH3.afterCase(id, res)).trim();
@@ -1343,7 +1414,7 @@
     else if (res === "loss" && op.hold && O.wound) { S.status[k] = "wounded"; if (S.lastOp) S.lastOp.wounded = true; }
     else if (res === "loss" && op.hold) line = (op.trap ? "It was a trap. They were waiting. " : "") + "It went wrong, but holding kept " + nm + " out of it: " + pro(k, 0) + " came home in one piece."; // panel 6 v11: not "badly shaken" as well
     else if (res === "loss" && !op.abort) S.status[k] = "wounded";
-    else if (op.push) S.status[k] = S.status[k] === "wounded" ? "wounded" : "tired";
+    else if (op.push) { S.status[k] = S.status[k] === "wounded" ? "wounded" : "tired"; (S.tiredOn = S.tiredOn || {})[k] = S.day; }
     else if (res === "win" && S.status[k] === "tired") delete S.status[k];
     if (S.status[k] && S.status[k] !== st1 && S.status[k] !== "burned") line += " " + nm + " comes back " + statusName(k).toLowerCase() + ".";
     if (res === "loss" && !op.hold && !op.abort && S.stress[k] >= 5 && S.status[k] !== "burned") { loseOfficer(k, "sent home"); line += " The doctor has signed " + nm + " off. " + pro(k, 0).charAt(0).toUpperCase() + pro(k, 0).slice(1) + " won\u2019t be back this week."; }
@@ -1361,12 +1432,14 @@
       const dt = score(S.meters.capital) - t0, dv = svc() - v0, offi = '<div class="deltas officer">' + od("Stress", st0, S.stress[k]) + od("Loyalty", lo0, S.loyal[k]) + (worked ? '<span class="down">Overworked</span>' : "") + "</div>";
       render('<div class="card outcome ' + res + (op.abort ? " pulled" : "") + '"><span class="stamp thud">' + (op.abort ? "PULLED OUT" : { win: "CLOSED", mixed: "PARTIAL", loss: "FAILED" }[res]) + "</span>" + vignette(id, res) + '<div class="ohead">' + face(k, res === "win" ? "happy" : res === "loss" ? "tense" : "") + "<h2>" + esc(s.title) + '</h2></div><p class="otime">' + timeTx.charAt(0).toUpperCase() + timeTx.slice(1) + "</p><p>" + esc(line) + (note ? " <strong>" + note + "</strong>" : "") + "</p>" +
         (cc ? callLine + (op.abort ? "" : because(id, k, a.t, ch, res)) + resultLine(dt, dv) + offi + mathsBox({ want: want, extra: extra, back: S.day >= 4 && res !== "loss" && !op.abort ? NO10_BACK[res] || 0 : 0, dt: dt, dv: dv, mor: svcMor() - mor0 }, cc, op, k) + (slip ? '<p class="slip">From the debrief: <em>' + esc(slip) + "</em></p>" : "")
-          : because(id, k, a.t, ch, res) + deltas(ch) + backLine(back) + (slip ? '<p class="slip">From the debrief: <em>' + esc(slip) + "</em></p>" : "") + offi) +
+          : because(id, k, a.t, ch, res) + deltas(Object.assign({}, ch, { capital: dt, service: dv })) + backLine(back) + (slip ? '<p class="slip">From the debrief: <em>' + esc(slip) + "</em></p>" : "") + offi) +
         (op.abort && op.trap ? '<p class="opafter">' + esc("Back at the car, " + nm + " sits for a long minute before turning the key.") + "</p>" : "") + headline(head) + "</div>" +
         '<button class="btn primary" id="go">Back to the desk</button>',
         (dt || dv ? "The gauges moved. " : "The top bar held steady. ") + "The papers noticed. " + nm + " will remember this."); // QA round 4: the caption follows the real top-bar change
       if (window.SFX && SFX.sting) SFX.sting(res);
-      if (window.VOICE && !op.abort) VOICE.play("op_" + k + "_" + (res === "win" ? "done" : res === "mixed" ? "part" : "hurt"));
+      if (window.VOICE && !op.abort) { // story audit: the clips say "I\u2019m hurt / hit" on a failure, so they play only when the officer really came back hurt (the card says so); an unhurt Hold-loss keeps Linnet\u2019s clip, which claims no injury
+        const hurt = (S.status || {})[k] === "wounded" || (S.status || {})[k] === "burned", clip = res === "win" ? "done" : res === "mixed" ? "part" : hurt || k === "macrae" ? "hurt" : null;
+        if (clip) VOICE.play("op_" + k + "_" + clip); }
       caseReadout(id, res);
       // QA round 4: opening "Show the maths" brings it up above the caption bar (scroll-padding in spy.css keeps it clear)
       document.querySelectorAll("#view details.maths").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) d.scrollIntoView({ block: "nearest", behavior: FEEL.reduce ? "auto" : "smooth" }); }); });
@@ -1380,7 +1453,8 @@
   // a non-officer case finishing (used by the mole accusation and Day 2 interrogations)
   // "Because you...": the one or two choices that moved this result, in plain words
   function becauseOne(p, k) {
-    const lab = p[0], v = p[1], n = k ? first(k) : "", amt = " (" + (v > 0 ? "+" : "\u2212") + Math.abs(v) + "%)";
+    // GT-B001: Standard says how much a reason mattered in words; Easy and Hard keep the exact %
+    const lab = p[0], v = p[1], n = k ? first(k) : "", amt = showExactPlan() ? " (" + (v > 0 ? "+" : "\u2212") + Math.abs(v) + "%)" : " (" + (v > 0 ? "helped" : "hurt") + (Math.abs(v) >= 10 ? " a lot" : " a little") + ")";
     if (lab === "Right for the job") return "you sent " + n + ", the right officer for this job" + amt;
     if (lab === "Late") return "the file sat on the desk past its deadline" + amt;
     if (lab === "Strained") return "you kept " + n + " working without rest" + amt;
@@ -1390,7 +1464,9 @@
       return (v > 0 ? n + " trusts you after this week" : n + " has doubts about you after earlier calls") + amt;
     }
     if (lab === "Experience") return n + " has done this before this week" + amt;
-    if (lab.indexOf("Status") === 0) return "you sent " + n + " out " + statusName(k).toLowerCase() + amt;
+    if (lab.indexOf("Status") === 0) return "you sent " + n + " out " + lab.replace(/^Status:\s*/, "").toLowerCase() + amt; // GT-B014: the status at the time of sending (a win clears it before this card is built)
+    if (lab === "The week tightens") return "the week is getting harder" + amt; // GT-B014
+    if (lab === "The team\u2019s flying") return "the team is flying" + amt;
     if (lab === "Earlier choices") return (S.day === 1 && S.pm0 === "free" ? "you asked the Prime Minister for a free hand" : S.day === 2 ? "of what you chose in Bath last night" : S.day === 3 ? "of what you chose at Harwich" : "of how you handled the desk earlier") + amt;
     if (lab === "Day 3 file") return "of what you chose earlier today" + amt;
     if (lab === "Kesk and the week so far") return "of how the week has gone against Kesk" + amt;
@@ -1409,7 +1485,8 @@
     if (w && w.id === id && w.k === k) w.parts.filter(function (p) { return Math.abs(p[1]) >= 4; }).sort(function (x, y) { return Math.abs(y[1]) - Math.abs(x[1]); }).slice(0, 2).forEach(function (p) { out.push(becauseOne(p, k)); });
     else if (appr) {
       const big = Object.keys(ch || {}).sort(function (x, y) { return Math.abs(ch[y]) - Math.abs(ch[x]); })[0];
-      out.push((id === "chase" && S.chase ? "your watchers scored " + S.chase.score + " of 9 across London" : "you went with \u201c" + esc(String(appr)) + "\u201d") + (big ? ", " + mname(big) + " moved " + (ch[big] > 0 ? "+" : "\u2212") + Math.abs(ch[big]) : ""));
+      const acc = /^Accused (.+)$/.exec(String(appr));
+      out.push((id === "chase" && S.chase ? "your watchers scored " + S.chase.score + " of 9 across London" : acc ? "you accused " + esc(acc[1]) : "you went with \u201c" + esc(String(appr)) + "\u201d") + (big ? ", " + mname(big) + " moved " + (ch[big] > 0 ? "+" : "\u2212") + Math.abs(ch[big]) : ""));
     }
     if (!out.length) return "";
     S.because = (S.because || []).concat(out.slice(0, 1).map(function (t) { return { id: id, t: t, res: res }; })).slice(-8);
@@ -1620,17 +1697,20 @@
   function summary() {
     const first = !S.ended;
     settleDay();
-    const cineId = { 1: "bath", 2: "ferry", 3: "end3", 6: "end6" }[S.day];
+    const cineId = { 1: "bath", 2: "ferry", 3: "end3", 6: score(S.meters.capital) > 0 || window.__SPY_NOSACK__ ? "end6" : null }[S.day]; // a sacking has no "Act 2 ends" film
     // only on the way into the night: a later look at the report (or a resume) must not start the cine again
     if (first && !S.endCine && cineId && CINE.maybe(cineId, function () { S.endCine = true; summary(); })) { S.endCine = true; return; }
     if (S.endChime) { S.endChime = false; if (window.SFX) { SFX.chime(12); setTimeout(function () { SFX.tele(); }, 1500); } }
     meters(); ticker(); save("summary");
     const grade = gradeOf();
     S.finished = grade;
-    if (S.day === 6 && window.AH4 && AH4.ending) recordEnding(AH4.ending());
+    // Wayne (29 Nov): Day 6 has a sacking too: No.10 trust at 0 when the week ends is the sacked ending, not a resignation
+    S.sackedD6 = S.day === 6 && !window.__SPY_NOSACK__ && score(S.meters.capital) <= 0;
+    if (S.day === 6 && window.AH4 && AH4.ending && !S.sackedD6) recordEnding(AH4.ending());
     if (window.FUN) FUN.event("day");
     // batch 2 (B7): a sacked night skips the day's paper and report: Hale's last call, then the sacked paper, then your letter
     if (S.day <= 5 && !window.__SPY_NOSACK__ && (S.under10 || 0) >= sackNights()) return sacked();
+    if (S.sackedD6) return sacked();
     // the order at the end of every day: the front page (public), then Ash's report (private)
     if (S.paperDay !== S.day) return paper({ first: true });
     report(grade);
@@ -1793,7 +1873,7 @@
   function day2State() {
     const n = JSON.parse(JSON.stringify(S));
     n.days = { 1: { grade: gradeOf(), mole: moleText(), defector: S.defector, call: S.call, caught: moleCaught() } };
-    n.day = 2; n.hour = 8; n.used = {}; n.status = rest(n.status); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false;
+    n.day = 2; n.hour = 8; n.used = {}; n.status = rest(n.status, n.tiredOn, n.day - 1); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false;
     n.order = ["courier", "safehouse", "mole2", "exit"]; n.kit = Object.assign({}, diff().kit); n.belief = null; n.call = null;
     n.clues = { cctv: true, hire: true }; n.links = {}; n.unlocked = {}; n.interro = {}; n.seenIntro = false;
     n.heads = S.heads.slice(-2).concat(["Bath: police hunt three after bench collapse"]);
@@ -1806,7 +1886,7 @@
   function day3State() {
     const n = JSON.parse(JSON.stringify(S));
     n.days = n.days || {}; n.days[2] = { grade: gradeOf(), exit: S.done.exit || "loss", mole: moleText() };
-    n.day = 3; n.hour = 8; n.used = {}; n.status = rest(n.status); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false; n.finished = null;
+    n.day = 3; n.hour = 8; n.used = {}; n.status = rest(n.status, n.tiredOn, n.day - 1); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false; n.finished = null;
     n.order = ["york", "tail", "cable", "exfil"]; n.kit = Object.assign({}, diff().kit); n.seenIntro = false; n.letters = {}; n.riskSeen = {}; n.deal = null;
     n.heads = S.heads.slice(-2).concat(["Mystery of the woman in green deepens"]);
     n.roster.forEach(function (k) { n.stress[k] = clamp5(n.stress[k] - 1); });
@@ -1819,7 +1899,7 @@
   function actState(d) {
     const n = JSON.parse(JSON.stringify(S));
     n.days = n.days || {}; n.days[S.day] = Object.assign({ grade: gradeOf() }, window.AH4.record(S));
-    n.day = d; n.hour = 8; n.used = {}; n.status = rest(n.status); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false; n.finished = null;
+    n.day = d; n.hour = 8; n.used = {}; n.status = rest(n.status, n.tiredOn, n.day - 1); n.log = []; n.done = {}; n.ended = false; n.chimed = false; n.screen = "briefing"; n.tips = false; n.finished = null;
     n.order = window.AH4.ORDER[d].slice(); n.kit = Object.assign({}, diff().kit); n.seenIntro = false; n.letters = {}; n.riskSeen = {}; n.bridgeSeen = false;
     n.heads = S.heads.slice(-2).concat([{ 4: "Varenian trade delegation arrives in Manchester", 5: "Briton \u2018detained\u2019 at Kessgrad airport", 6: "Tractor firm boss in London for talks" }[d]]);
     n.roster.forEach(function (k) { n.stress[k] = clamp5(n.stress[k] - (d === 4 ? 3 : 1)); });
@@ -1885,7 +1965,7 @@
   function lowWarn() {
     const m = S.meters || {};
     if (m.capital != null && m.capital <= 25) return "No.10 trust is low (" + m.capital + "/100). Wins win it back.";
-    if (m.service != null && m.service <= 25) return "Service is low (" + m.service + "/100). Under 30, officers refuse bold plans, and the lower it goes, the less likely every plan is to work. Safer plans and the right officer protect it.";
+    if (m.service != null && m.service <= 25) return "Service is low (" + m.service + "/100). Under 30, officers refuse the highest-risk plans, and the lower it goes, the less likely every plan is to work. Safer plans and the right officer protect it.";
     return "";
   }
   // the radio bulletin read over the front page: one per day, one per ending
@@ -1986,7 +2066,7 @@
   // shared with day2.js
   window.AH = { echoFate: echoFate, caseReadout: caseReadout, HEADS: HEADS, D: D, $: $, esc: esc, pic: pic, rnd: function () { return rnd(); }, S: function () { return S; }, hh: hh, LH: LH, dueOf: dueOf, late: late, AG: AG, first: first,
     render: render, ash: ash, tip: tip, face: face, condOf: condOf, meters: meters, ticker: ticker, liveHead: liveHead, save: save, advance: advance, apply: apply, deltas: deltas, headline: headline,
-    opLoss: opLoss, opGain: opGain, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, failLine: failLine, failMeters: failMeters, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
+    opLoss: opLoss, opGain: opGain, restFor: rest, sab: sab, rollOutcome: rollOutcome, rollRes: rollRes, bandPct: bandPct, cleanOf: cleanOf, overnightText: overnightText, OVERNIGHT: OVERNIGHT, isTired: isTired, pro: pro, tipNo: tipNo, tipsOrder: TIPS_ORDER, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, failLine: failLine, failMeters: failMeters, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
 
   fresh();
   if (/[?&]trailer=1/.test(location.search)) CINE.trailer();

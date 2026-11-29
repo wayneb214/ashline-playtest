@@ -26,7 +26,8 @@
   // One pop-up at a time: toasts queue, wait while a cutscene, sheet or coach mark is up, and dock over the ticker
   // (the one band with nothing to tap), so they never cover the report or a control.
   const TQ = []; let tBusy = false;
-  const blocked = function () { return document.body.classList.contains("in-cine") || !!document.querySelector(".cine, .cine-gate, .sheet-bg, .coach, .epi, .dk-file, [aria-modal=true]"); };
+  // GT-B009: the ending reveal (the PM's last call, the paper, the letter) plays before any epilogue or unlock toast
+  const blocked = function () { return document.body.classList.contains("in-cine") || !!document.querySelector(".cine, .cine-gate, .sheet-bg, .coach, .epi, .dk-file, [aria-modal=true], .frontpage, [data-screen=sackcall], [data-screen=sacked], [data-screen=sackletter]"); };
   // Batch L: a toast may not sit over the menu button or any other control outside the page (an open file's buttons)
   const overControl = function (t) {
     const r = t.getBoundingClientRect(), obs = window.POLISH && POLISH.obstacles ? POLISH.obstacles(true) : [], mb = document.getElementById("menu");
@@ -102,7 +103,7 @@
         // ask for a rating once, after the Act 1 ending, and only after a good night (native plugin only; nothing on the web)
         if (S.deal !== "deal" && (S.done.exfil === "win" || S.done.exfil === "mixed")) setTimeout(askReview, 4000);
       }
-      if (S.day === 6 && window.AH4) { const e = AH4.ending(); if (window.REPLAY) REPLAY.found("a2_" + e); if (window.NATIVE && A().boardScore) NATIVE.gcScore(Math.round(A().boardScore() * 100)); /* QA round 3: no Easy bonus on the shared board */ if (e === "knight") unlock("knight"); if (S.days && S.days[1] && S.days[5]) unlock("six"); }
+      if (S.day === 6 && window.AH4 && !S.sackedD6) { const e = AH4.ending(); if (window.REPLAY) REPLAY.found("a2_" + e); if (window.NATIVE && A().boardScore) NATIVE.gcScore(Math.round(A().boardScore() * 100)); /* QA round 3: no Easy bonus on the shared board */ if (e === "knight") unlock("knight"); if (S.days && S.days[1] && S.days[5]) unlock("six"); }
     }
   }
   // Batch M: three locked achievements to try next, in the order a game reaches them, each with a hint that matches
@@ -174,8 +175,8 @@
 
   // ---------- officers who grow: XP from successes, a new trait at each threshold ----------
   const XPAT = [2, 5, 8];
-  const GT = { nerves: { n: "Steady nerves", risk: "high", v: 6, tx: "Bold plans more likely to work" }, fleet: { n: "Old friends in Fleet Street", risk: "med", v: 6, tx: "Measured plans more likely to work" },
-    eye: { n: "Sharp eye", risk: "low", v: 6, tx: "Careful plans more likely to work" }, ground: { n: "Knows the ground", all: true, v: 4, tx: "A little better at every job" } };
+  const GT = { nerves: { n: "Steady nerves", risk: "high", v: 6, tx: "Quick plans (2 hours) more likely to work" }, fleet: { n: "Old friends in Fleet Street", risk: "med", v: 6, tx: "Steady plans (3 hours) more likely to work" },
+    eye: { n: "Sharp eye", risk: "low", v: 6, tx: "Slow plans (4 hours) more likely to work" }, ground: { n: "Knows the ground", all: true, v: 4, tx: "A little better at every job" } };
   const PATH = { macrae: ["fleet", "nerves", "ground"], pryce: ["eye", "ground", "nerves"], hartley: ["nerves", "fleet", "ground"], ada: ["eye", "fleet", "ground"], sam: ["ground", "nerves", "eye"], hollis: ["nerves", "ground", "eye"] };
   function traits(k) { const S = A().S(), base = A().D.TRAITS[k] || []; return base.concat(((S && S.grown && S.grown[k]) || []).map(function (g) { return Object.assign({ grown: true }, GT[g]); })); }
   function xp(k, res) {

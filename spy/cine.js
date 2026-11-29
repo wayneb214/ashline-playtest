@@ -198,7 +198,7 @@
       if (s.answered || !live) return; s.answered = true; if (tm) tm.stop();
       s.resCap = r.opts.replay ? q.opts.filter(function (o) { return o.k === k; })[0].t : (late ? "Too late to choose. " : "") + DESK.choose(s.ask.id, k, late);
       box.remove(); r.el.classList.remove("asking"); r.paused = false; r.last = 0; if (window.VOICE) VOICE.hush();
-      if (window.FEEL) FEEL.buzz("stamp");
+      if (window.FEEL) FEEL.buzz("stamp"); if (window.SFX && SFX.stamp) SFX.stamp(); // the answer is stamped
       if (r.opts.askOnly) r.endAt = r.elapsed + 1800;
       window.__CINE_ASKED__ = { id: s.ask.id, k: k, late: !!late };
     };

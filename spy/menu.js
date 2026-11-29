@@ -68,7 +68,7 @@
         "<h2>Text size</h2>" + seg("ts", [["std", "Standard"], ["lg", "Larger"]], PREFS.get("text") === "lg" ? "lg" : "std") +
         '<p class="fine">Larger is the default. Standard is a little smaller, and never under 14px.</p>' +
         "<h2>Motion</h2>" + seg("rd", [["auto", "Device (" + (FEEL.deviceReduce ? "reduced" : "full") + ")"], ["off", "Full motion"], ["on", "Reduced"]], rdNow) +
-        '<p class="fine">Reduced motion shows still paintings instead of moving cutscenes.</p>' +
+        '<p class="fine">Reduced motion shows still paintings instead of moving cutscenes. Answer clocks stay on, without the sliding bar; switch them off below.</p>' +
         "<h2>Answer clocks</h2>" + seg("tmr", [["1", "On"], ["0", "Off"]], PREFS.get("timers") === false ? "0" : "1") +
         '<p class="fine">Off: phone calls and Ash\u2019s questions wait for you, with no countdown and no answer picked for you.</p>' +
         
@@ -106,9 +106,9 @@
   }
   const FAQ = [
     ["What am I doing?", "You are C, the new chief of Albion House. Each day brings a pile of cases. Open one, pick an officer, pick a plan, and live with the result."],
-    ["What do the two gauges mean?", "<b>No.10 trust</b> is how far the Prime Minister backs you. It opens bold plans. <b>Service</b> is your officers\u2019 health, loyalty and cover. It lifts the odds of every plan."],
+    ["What do the two gauges mean?", "<b>No.10 trust</b> is how far the Prime Minister backs you. It opens the riskiest plans. <b>Service</b> is your officers\u2019 health, loyalty and cover. It lifts the odds of every plan."],
     ["How does Service work?", "The Service meter is the department\u2019s health. The top-bar Service adds how your officers feel: each officer above Steady loyalty lifts it, each one below drags it down, and stress over 3 costs it too. So a case can move the top bar even when its <b>Service</b> chip says something else. Rest tired officers, and send them on plans they rate, to keep it up.", "service"],
-    ["Why did the clock jump?", "Every operation takes hours. Careful plans take longer. Each case has a deadline, and a case left too long is lost."],
+    ["Why did the clock jump?", "Every operation takes hours. Slower plans are safer. Each case has a deadline, and a case left too long is lost."],
     ["How do I save?", "You don\u2019t need to. The game saves after every move and when you leave the app. Continue from the title screen."],
     ["Can I quit?", "Open \u2630 and choose Title screen. Your place is kept."],
     ["Is any of this real?", "No. Every service, state, firm and person is invented."]

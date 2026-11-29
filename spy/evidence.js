@@ -46,7 +46,7 @@
     el.setAttribute("aria-label", (sh.kind === "cctv" ? "Security camera still" : "Surveillance photograph") + ": " + WORD[res] + ". " + head);
     el.innerHTML = '<div class="ev-frame"><img src="' + sh.img + '" alt=""><i class="ev-scan" aria-hidden="true"></i>' +
       '<span class="ev-cam">' + (sh.kind === "cctv" ? '<b class="rec">\u25cf REC</b> ' : "") + sh.cam + "</span>" +
-      '<span class="ev-time">' + (DAYW[s.day] || "") + " " + sh.t + ":" + String(10 + (id.length * 7) % 49).padStart(2, "0") + "</span>" +
+      '<span class="ev-time">' + (DAYW[s.day] || "") + " " + (window.AH && AH.hh ? AH.hh(s.hour).slice(0, 2) : sh.t) + ":" + String(10 + (id.length * 7) % 49).padStart(2, "0") + "</span>" +
       '<span class="ev-note">' + NOTE[sh.kind][res] + "</span>" +
       '<span class="ev-stamp ' + res + '">' + WORD[res] + "</span>" +
       "</div>" + (news ? '<div class="ev-ticker"><b>THAMESMOUTH WIRELESS \u00b7 NEWSFLASH</b><span><em>' + head + "</em></span></div>" : "") +

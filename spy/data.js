@@ -6,13 +6,13 @@ window.AH_DATA = (function () {
   // Albion House: an invented British overseas intelligence service. The rival is the invented
   // Varenian Republic and its service, the Grey House. Real cities, invented states, firms and people.
   const METERS = [
-    { id: "capital", name: "No.10 trust", txt: "Hale\u2019s faith in you. Opens the bold, signed-off plans." },
+    { id: "capital", name: "No.10 trust", txt: "Hale\u2019s faith in you. Opens the riskiest, signed-off plans." },
     { id: "service", name: "Service", txt: "Your officers: safe, loyal and unseen. Every point adds to the odds in the field." }
   ];
   const AGENTS = {
-    macrae: { strength: "Runs people. Best with defectors and leaks.", name: "Fiona Macrae", short: "Fiona", code: "Linnet", role: "Case officer \u00b7 \u2018Linnet\u2019 \u00b7 runs people", img: "macrae", tense: "macrae-tense", faces: { tired: "macrae-tired", injured: "macrae-injured", proud: "macrae-proud" }, happy: "macrae", look: "a red scarf", note: "Speaks fluent Varenian", clue: "Every blown operation was discussed with someone who could read the Varenian traffic without a translator.", slip: "She quoted a Grey House codeword we never told her.", skill: 4, loyalty: 4, stress: 1, cover: 3, good: ["defector", "leak"] },
-    pryce: { strength: "Watches unseen. Best at spotting moles and saboteurs.", name: "Gareth Pryce", short: "Gareth", code: "Wren", role: "Watcher \u00b7 \u2018Wren\u2019 \u00b7 patient, unseen", img: "pryce", tense: "pryce-tense", faces: { tired: "pryce-tired", injured: "pryce-injured", proud: "pryce-proud" }, happy: "pryce", look: "a green knitted hat", note: "Ran the Rotterdam watch rota", clue: "Every blown operation crossed the Rotterdam watch rota before it went wrong.", slip: "His report was timed an hour before she says she arrived.", skill: 3, loyalty: 5, stress: 2, cover: 4, good: ["mole", "sabotage"] },
-    hartley: { strength: "Leads in the field. Best when it gets physical.", name: "Tom Hartley", short: "Tom", code: "Harrier", role: "Field lead \u00b7 \u2018Harrier\u2019 \u00b7 brilliant, worn thin", img: "hartley", tense: "hartley-tense", faces: { tired: "hartley-tired", injured: "hartley-injured", proud: "hartley-proud" }, happy: "hartley", look: "a navy raincoat", note: "Spring leave: Vienna, alone", clue: "Every blown operation went wrong after someone took a quiet spring holiday in Vienna.", slip: "He knew the clerk\u2019s cover name before we\u2019d briefed him.", skill: 5, loyalty: 2, stress: 3, cover: 2, good: ["sabotage", "defector"] }
+    macrae: { strength: "Talks people round, frightened or furious, over a single cup of tea.", name: "Fiona Macrae", short: "Fiona", code: "Linnet", role: "Case officer \u00b7 \u2018Linnet\u2019 \u00b7 runs people", img: "macrae", tense: "macrae-tense", faces: { tired: "macrae-tired", injured: "macrae-injured", proud: "macrae-proud" }, happy: "macrae", look: "a red scarf", note: "Speaks fluent Varenian", clue: "Every blown operation was discussed with someone who could read the Varenian traffic without a translator.", slip: "She quoted a Grey House codeword we never told her.", skill: 4, loyalty: 4, stress: 1, cover: 3, good: ["defector", "leak"] },
+    pryce: { strength: "Can stand on a street corner for six hours and go unnoticed.", name: "Gareth Pryce", short: "Gareth", code: "Wren", role: "Watcher \u00b7 \u2018Wren\u2019 \u00b7 patient, unseen", img: "pryce", tense: "pryce-tense", faces: { tired: "pryce-tired", injured: "pryce-injured", proud: "pryce-proud" }, happy: "pryce", look: "a green knitted hat", note: "Ran the Rotterdam watch rota", clue: "Every blown operation crossed the Rotterdam watch rota before it went wrong.", slip: "His report was timed an hour before she says she arrived.", skill: 3, loyalty: 5, stress: 2, cover: 4, good: ["mole", "sabotage"] },
+    hartley: { strength: "Takes charge when things turn rough, and has the shoulders for it.", name: "Tom Hartley", short: "Tom", code: "Harrier", role: "Field lead \u00b7 \u2018Harrier\u2019 \u00b7 brilliant, worn thin", img: "hartley", tense: "hartley-tense", faces: { tired: "hartley-tired", injured: "hartley-injured", proud: "hartley-proud" }, happy: "hartley", look: "a navy raincoat", note: "Spring leave: Vienna, alone", clue: "Every blown operation went wrong after someone took a quiet spring holiday in Vienna.", slip: "He knew the clerk\u2019s cover name before we\u2019d briefed him.", skill: 5, loyalty: 2, stress: 3, cover: 2, good: ["sabotage", "defector"] }
   };
   const SITS1 = {
     defector: {
@@ -72,7 +72,8 @@ window.AH_DATA = (function () {
     press: ["The editor says no and the name runs.", "The request is leaked and the name runs.", "The rumour fizzles and the name runs."],
     find: ["The trail goes cold by teatime.", "The police ask why, and the Varenians complain.", "The driver spots the tail and tells Kesk."]
   };
-  const PLACES = { Bergen: [49, 33], Rotterdam: [42, 54] };
+  // Wayne (29 Nov, decision 5): the cable threat is real in one of four ports, chosen per run (seeded, saved in the game: S.sab)
+  const PLACES = { Bergen: [49, 33], Rotterdam: [42, 54], Hamburg: [50, 54], Esbjerg: [51, 46] };
   const REPORTS = [
     { id: "Bergen", alt: false, src: "Agent report \u00b7 via Gareth", grade: "Usually reliable", q: "\u201cThey go for the Bergen landing station. Tonight, after the shift change. I saw the van myself.\u201d" },
     { id: "Rotterdam", alt: true, src: "Intercept \u00b7 single source", grade: "Unconfirmed", q: "\u201cLet the English watch the north. The real work is at the Rotterdam hub.\u201d" }
@@ -81,11 +82,26 @@ window.AH_DATA = (function () {
   // painted roundel: the app icon (a figure under a gaslamp, the clock tower behind) in a brass ring; no crests
   const EMBLEM = '<img class="emblem" src="img/emblem.webp" width="256" height="256" alt="" aria-hidden="true">';
 
+  // GT-B002 (Wayne: files are a deduction puzzle): a case brief hints at what the job takes, in language an officer's file echoes
+  // ("talk round", "unnoticed", "take charge", "paper trail", "doors", "rough", "road"). Nobody is told outright who suits what.
+  const JOBS = {
+    defector: "He is frightened. He will need talking round, a quick road out, and someone to take charge on the night.",
+    leak: "A frightened source who must be talked round, and a paper trail to read.",
+    sabotage: "Someone has to watch the site without being noticed, and someone has to be ready if it turns rough.",
+    safehouse: "A paper trail to check, and a locked door to get through.",
+    exit: "A team about to leave: a steady hand at the door and a fast road out.",
+    watch: "Someone to watch the watchers without being noticed.",
+    manchester: "A trade delegation who must be talked round, not frightened.",
+    recon: "Eyes on a site without being noticed, and someone to take charge of the team going in.",
+    press: "An editor who must be talked round before the evening edition.",
+    find: "A man lost in a foreign city. Someone has to take charge of the search.",
+    york: "Nothing special. Any officer will do."
+  };
   // ---------- officers you can recruit when one is lost ----------
   const RECRUITS = {
-    ada: { name: "Ada Finch", code: "Kestrel", role: "Analyst turned field officer \u00b7 \u2018Kestrel\u2019", img: "ada", tense: null, happy: "ada", skill: 3, loyalty: 3, stress: 1, cover: 3, good: ["courier", "leak", "safehouse"], quirk: "careful", quirkTxt: "Meticulous: careful plans more likely to work", note: "Two years on the Varenian desk", recruit: true },
-    hollis: { name: "Major Giles Hollis", code: "Heron", role: "Old soldier \u00b7 \u2018Heron\u2019 \u00b7 steady hands", img: "hollis", tense: null, happy: "hollis", skill: 4, loyalty: 3, stress: 0, cover: 2, good: ["sabotage", "exit", "safehouse"], quirk: "steady", quirkTxt: "Unflappable: bold plans add no stress", note: "Retired, bored, reliable", recruit: true },
-    sam: { name: "Sam Bhatt", code: "Swift", role: "Driver \u00b7 \u2018Swift\u2019 \u00b7 knows every road", img: "sam", tense: null, happy: "sam", skill: 3, loyalty: 3, stress: 1, cover: 4, good: ["defector", "exit"], quirk: "quick", quirkTxt: "Back roads: every plan takes 1 hour less", note: "Ex-police, ex-everything", recruit: true }
+    ada: { name: "Ada Finch", code: "Kestrel", role: "Analyst turned field officer \u00b7 \u2018Kestrel\u2019", img: "ada", strength: "Reads a paper trail faster than anyone on the Varenian desk.", tense: null, happy: "ada", skill: 3, loyalty: 3, stress: 1, cover: 3, good: ["courier", "leak", "safehouse"], quirk: "careful", quirkTxt: "Meticulous: slow plans (4 hours) more likely to work", note: "Two years on the Varenian desk", recruit: true },
+    hollis: { name: "Major Giles Hollis", code: "Heron", role: "Old soldier \u00b7 \u2018Heron\u2019 \u00b7 steady hands", img: "hollis", strength: "Never hurries, never rattled when it turns rough. Good with locks and doors.", tense: null, happy: "hollis", skill: 4, loyalty: 3, stress: 0, cover: 2, good: ["sabotage", "exit", "safehouse"], quirk: "steady", quirkTxt: "Unflappable: quick plans (2 hours) add no stress", note: "Retired, bored, reliable", recruit: true },
+    sam: { name: "Sam Bhatt", code: "Swift", role: "Driver \u00b7 \u2018Swift\u2019 \u00b7 knows every road", img: "sam", strength: "Knows every back road between London and the coast, and when to leave.", tense: null, happy: "sam", skill: 3, loyalty: 3, stress: 1, cover: 4, good: ["defector", "exit"], quirk: "quick", quirkTxt: "Back roads: every plan takes 1 hour less", note: "Ex-police, ex-everything", recruit: true }
   };
 
   // ---------- the kit locker: one of each per day ----------
@@ -97,16 +113,16 @@ window.AH_DATA = (function () {
   };
 
   const DIFFICULTY = {
-    easy: { name: "Easy", txt: "Kinder odds, deadlines an hour later, setbacks cost less, two bugs in the locker. Starts at No.10 trust 55, Service 58.", odds: 10, due: 1, start: { capital: 55, service: 58 }, kit: { bug: 2, passport: 1, car: 1, key: 1 } },
-    standard: { name: "Standard", txt: "The day as written. Starts at No.10 trust 50, Service 50.", odds: 0, due: 0, start: { capital: 50, service: 50 }, kit: { bug: 1, passport: 1, car: 1, key: 1 } },
-    hard: { name: "Hard", txt: "Harsher odds, deadlines an hour earlier, less time to decide in the field, no safe-house key. Starts at No.10 trust 40, Service 45. Every pull-out costs No.10 trust 6: six on their own take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
+    easy: { name: "Easy", txt: "Kinder odds, deadlines an hour later, setbacks cost less, two bugs in the locker. Starts at No.10 trust 55, Service 62.", odds: 10, due: 1, start: { capital: 55, service: 58 }, kit: { bug: 2, passport: 1, car: 1, key: 1 } },
+    standard: { name: "Standard", txt: "The day as written. Starts at No.10 trust 50, Service 54.", odds: 0, due: 0, start: { capital: 50, service: 50 }, kit: { bug: 1, passport: 1, car: 1, key: 1 } },
+    hard: { name: "Hard", txt: "Harsher odds, deadlines an hour earlier, shorter phone timers, no safe-house key. Starts at No.10 trust 40, Service 49. You start lower, so pull-outs (No.10 trust \u22126 on every difficulty) bite sooner: six take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
   };
 
   // first-run tips (shown once each, can be switched off)
   const TIPS = {
     briefing: "Each folder is a case. Its deadline is on the right. Tap one to start.",
     agent: "Pick who goes. Read their file: each has a strength. High stress or low loyalty means more mistakes.",
-    approach: "Careful plans take longer but are safer. You can add one item from the kit locker to help.",
+    approach: "Slower plans are safer. You can add one item from the kit locker to help.",
     judge: "Two reports disagree. Pick the one you believe. Being wrong caps your odds.",
     accuse: "One of your officers is the mole. Compare the clue with their file notes and today\u2019s slips.",
     board: "Tap a clue, then tap the suspect it belongs to. Right links unlock the arrest options.",
@@ -162,10 +178,10 @@ window.AH_DATA = (function () {
     macrae: [{ n: "Charmer", risk: "med", v: 8, tx: "People open up to her" }, { n: "Cool head", calm: true, tx: "Strain hurts her odds less" }, { n: "Impatient", risk: "low", v: -6, tx: "Hates the slow way" }],
     pryce: [{ n: "Invisible", risk: "low", v: 8, tx: "Nobody notices him" }, { n: "Patient", cases: ["mole", "sabotage", "tail", "safehouse"], v: 6, tx: "Waits for the slip" }, { n: "Can\u2019t lie", risk: "high", v: -8, tx: "Bad under pressure" }],
     hartley: [{ n: "Muscle", risk: "high", v: 8, tx: "Good when it gets rough" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 6, tx: "Knows every back road" }, { n: "Reckless", risk: "low", v: -6, tx: "Bored by careful work" }],
-    ada: [{ n: "Meticulous", risk: "low", v: 10, tx: "Better on careful plans" }, { n: "Analyst", risk: "med", v: 4, tx: "Reads the file twice" }, { n: "Green", risk: "high", v: -6, tx: "New to the field" }],
-    hollis: [{ n: "Unflappable", tx: "Bold plans add no strain" }, { n: "Muscle", risk: "high", v: 6, tx: "Old soldier" }, { n: "Slow", risk: "med", v: -4, tx: "Takes his time" }],
+    ada: [{ n: "Meticulous", risk: "low", v: 10, tx: "Better on slow plans (4 hours)" }, { n: "Analyst", risk: "med", v: 4, tx: "Reads the file twice" }, { n: "Green", risk: "high", v: -6, tx: "New to the field" }],
+    hollis: [{ n: "Unflappable", tx: "Quick plans (2 hours) add no strain" }, { n: "Muscle", risk: "high", v: 6, tx: "Old soldier" }, { n: "Slow", risk: "med", v: -4, tx: "Takes his time" }],
     sam: [{ n: "Back roads", tx: "Every plan takes 1h less" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 8, tx: "Knows every road" }, { n: "Talker", risk: "low", v: -4, tx: "Can\u2019t sit still" }]
   };
-  return { TRAITS: TRAITS, METERS: METERS, AGENTS: AGENTS, SITS1: SITS1, FAILS: FAILS, PLACES: PLACES, REPORTS: REPORTS, TRUTH: TRUTH, EMBLEM: EMBLEM,
+  return { TRAITS: TRAITS, JOBS: JOBS, METERS: METERS, AGENTS: AGENTS, SITS1: SITS1, FAILS: FAILS, PLACES: PLACES, REPORTS: REPORTS, TRUTH: TRUTH, EMBLEM: EMBLEM,
     RECRUITS: RECRUITS, KIT: KIT, DIFFICULTY: DIFFICULTY, TIPS: TIPS, UKPLACES: UKPLACES, SITS2: SITS2, SUSPECTS: SUSPECTS, CLUES: CLUES, TEMPERS: TEMPERS };
 })();

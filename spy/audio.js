@@ -172,6 +172,19 @@
     // radio crackle: bursts of band-limited noise
     crackle: function (sec) { if (!ctx) return; const t = ctx.currentTime, d = sec || 0.6, n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuffer(d); f.type = "bandpass"; f.frequency.value = 2200; f.Q.value = 2; g.gain.setValueAtTime(0.0001, t);
       for (let i = 0; i < d * 20; i++) g.gain.setValueAtTime(Math.random() < 0.5 ? 0.0001 : 0.03 + Math.random() * 0.05, t + i / 20); g.gain.setValueAtTime(0.0001, t + d); n.connect(f).connect(g).connect(master); n.start(t); n.stop(t + d + 0.05); },
+    // Wayne (29 Nov): synthesised radio and phone effects, no recordings. All go through the same master gain as every other effect, so mute and the effects volume apply.
+    // radio key-up: a click, then a short wash of band-limited static that dies away
+    squelch: function () { if (!ctx) return; const t = ctx.currentTime, c = ctx.createOscillator(), cg = ctx.createGain(), n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      c.type = "square"; c.frequency.value = 1400; env(cg, t, 0.001, 0.05, 0.018); c.connect(cg).connect(master); c.start(t); c.stop(t + 0.04);
+      n.buffer = noiseBuffer(0.3); f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 900; f.Q.value = 0.9; g.gain.setValueAtTime(0.0001, t + 0.02); g.gain.exponentialRampToValueAtTime(0.07, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      n.connect(f).connect(g).connect(master); n.start(t + 0.02); n.stop(t + 0.32); },
+    // the handset lifted: a dull knock and a breath of line hiss
+    pickup: function () { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g2 = ctx.createGain();
+      o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.1); env(g, t, 0.004, 0.16, 0.12); o.connect(g).connect(master); o.start(t); o.stop(t + 0.18);
+      n.buffer = noiseBuffer(0.4); f.type = "highpass"; f.frequency.value = 3000; g2.gain.setValueAtTime(0.0001, t + 0.08); g2.gain.exponentialRampToValueAtTime(0.025, t + 0.14); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      n.connect(f).connect(g2).connect(master); n.start(t + 0.08); n.stop(t + 0.45); },
+    // the handset put down: a short, harder click
+    hangup: function () { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.05); env(g, t, 0.002, 0.07, 0.07); o.connect(g).connect(master); o.start(t); o.stop(t + 0.1); },
     // the red phone rumbling on the desk
     rumble: function () { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), am = ctx.createOscillator(), ag = ctx.createGain(), g = ctx.createGain(); o.frequency.value = 38; am.frequency.value = 9; ag.gain.value = 0.12; am.connect(ag).connect(g.gain); g.gain.value = 0.12; o.connect(g).connect(master); o.start(t); am.start(t); g.gain.setTargetAtTime(0.0001, t + 0.9, 0.1); o.stop(t + 1.3); am.stop(t + 1.3); },
     // a beat of silence before a reveal: dip the music

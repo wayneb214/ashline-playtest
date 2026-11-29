@@ -6,12 +6,20 @@
   const ALL = Object.keys(NAMES);
   const get = function () { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const unlocked = function () { return ALL.slice(0, 4).some(function (e) { return get()[e]; }); };
-  // panel 6 item 18: the first Act 1 ending unlocks Hard and the bonus day, and the game says so (and where to find them)
-  const UNLOCK_TXT = "Unlocked: <b>Hard</b> mode (pick it when you start a new game) and the <b>bonus day</b> (on the title screen)";
+  // Wayne (29 Nov): Hard unlocks only when you finish Standard once, i.e. get an Act 1 ending on Standard (any other difficulty or
+  // ending does not). The first Act 1 ending of any kind still opens the bonus day.
+  const HKEY = "albion-hard-unlocked";
+  const hardUnlocked = function () { try { return localStorage.getItem(HKEY) === "1"; } catch (e) { return false; } };
+  const UNLOCK_TXT = "Unlocked: the <b>bonus day</b> (on the title screen)";
+  const HARD_TXT = "Unlocked: <b>Hard</b> mode (pick it when you start a new game)";
   function found(e) {
-    const f = get(); if (f[e]) return; const was = unlocked(); f[e] = 1; try { localStorage.setItem(KEY, JSON.stringify(f)); } catch (x) {}
-    if (window.FUN && FUN.toast) { FUN.toast("Epilogue found: " + NAMES[e]); if (!was && unlocked()) FUN.toast(UNLOCK_TXT, "unlock"); }
+    // Hard: an Act 1 ending reached on Standard, whether or not the epilogue was found before
+    let hardNow = false;
+    if (ALL.slice(0, 4).indexOf(e) >= 0 && !hardUnlocked() && window.AH && AH.S && AH.S() && AH.S().diff === "standard") { try { localStorage.setItem(HKEY, "1"); } catch (x) {} hardNow = true; window.REPLAY_HARD_NEW = true; }
+    const f = get(); if (f[e]) { if (hardNow) say(HARD_TXT); return; } const was = unlocked(); f[e] = 1; try { localStorage.setItem(KEY, JSON.stringify(f)); } catch (x) {}
+    say("Epilogue found: " + NAMES[e]); if (!was && unlocked()) say(UNLOCK_TXT, "unlock"); if (hardNow) say(HARD_TXT, "unlock");
   }
+  function say(t, k) { if (window.FUN && FUN.toast) FUN.toast(t, k); }
   // panel 6 item 17: the bonus day is also offered where a run ends (Day 3 and Day 6 summaries, the sacked paper)
   function endButtonHTML() { return unlocked() ? '<button class="btn ghost" id="whatif2">\u2726 Bonus day: What if\u2026 <small>(a short side story)</small></button>' : ""; }
   function bindEnd() { const b = document.getElementById("whatif2"); if (b) b.onclick = function () { if (window.VOICE) VOICE.stop(); scene(0, 0); }; }
@@ -49,5 +57,5 @@
     A.$("go").onclick = A.title;
     A.$("wiepi").onclick = function () { if (window.ENDINGS) ENDINGS.play(e, false); };
   }
-  window.REPLAY = { found: found, unlocked: unlocked, titleHTML: titleHTML, bindTitle: bindTitle, endButtonHTML: endButtonHTML, bindEnd: bindEnd, UNLOCK_TXT: UNLOCK_TXT, NAMES: NAMES };
+  window.REPLAY = { found: found, unlocked: unlocked, hardUnlocked: hardUnlocked, HARD_TXT: HARD_TXT, titleHTML: titleHTML, bindTitle: bindTitle, endButtonHTML: endButtonHTML, bindEnd: bindEnd, UNLOCK_TXT: UNLOCK_TXT, NAMES: NAMES };
 })();

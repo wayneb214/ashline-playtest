@@ -14,9 +14,14 @@
     end: ["{n}: Almost done\u2026", "Static. Then breathing. Then: \u2018Done.\u2019", "{n}: Wrapping up."],
     // op-balance: the tell on a trap op, said just before the officer asks for the call. Plain and fair: something has
     // been set up for them. Radio text only (no recorded audio for these yet).
+    // GT story audit: after the call is made, what is seen at the target and how it ends follow the roll that settles it
+    seen: { win: ["{n}: Door\u2019s open. Nobody in the way.", "{n}: It\u2019s going to plan. Still moving."], mixed: ["{n}: Slower than I\u2019d like. Still moving.", "{n}: Not everything is where it should be. Carrying on."], loss: ["{n}: They\u2019re onto me. This isn\u2019t going to plan.", "{n}: It\u2019s going wrong. Looking for a way out."] },
+    done: { win: ["{n}: Done. Clean.", "Static. Then breathing. Then: \u2018Done.\u2019"], mixed: ["{n}: Part of it. Not all. Coming out.", "{n}: Partly done. That\u2019s what there was."], loss: ["{n}: No good. It\u2019s gone. Coming out.", "{n}: Blown. Getting clear."] },
+    // the question, when nothing is wrong: a plan that already looks good and no trap
+    askCalm: ["{n}: Looks clear from here. Push, hold, or pull me out?", "{n}: Nothing in the way so far. Push on, hold, or pull out?"],
     trap: ["{n}: Two cars I don\u2019t recognise. Same plates as yesterday.",
       "{n}: The street\u2019s been cleared. No buses, no dog walkers, nobody. Someone\u2019s emptied it.",
-      "{n}: Same man in the grey coat. Third time tonight, and now he isn\u2019t even hiding.",
+      "{n}: Same man in the grey coat. Third time today, and now he isn\u2019t even hiding.",
       "{n}: The back door\u2019s propped open. They never leave it open. Never.",
       "{n}: Van with blacked-out windows, parked right across my way out. They know my route.",
       "{n}: Wrong reply to the recognition phrase. That isn\u2019t our contact.",
@@ -49,10 +54,12 @@
     meansBtn: "What do these words mean?",
     means: [["Risk", "{riskList}"],
       ["Partly works", "the job gets done, but not cleanly: the plan\u2019s smaller result, and no extra payoff for pushing."],
-      ["Best case", "what the top bar gains if it works. A Push has worse odds than a Hold, but makes the plan\u2019s gains three times as big (at least No.10 trust +5, Service +3)."],
-      ["Service", "the second meter on the top bar: your officers\u2019 strength and morale. Under 30, they refuse bold plans until rested. The lower it is, the less likely every plan is to work. It can\u2019t end the game on its own."],
+      ["Best case", "what the top bar gains if it works. A Push has worse odds than a Hold, but makes the plan\u2019s gains three times as big (at least No.10 trust +" + window.OPMODEL.OPT.push.winMin.capital + ", Service +" + window.OPMODEL.OPT.push.winMin.service + ")."],
+      ["Service", "the second meter on the top bar: your officers\u2019 strength and morale. Under 30, they refuse the highest-risk plans until rested. The lower it is, the less likely every plan is to work. It can\u2019t end the game on its own."],
       ["Cover may be blown", "if a Push fails, the other side may get a look at the officer. If they do, the officer is out of the field for good."],
-      ["Full losses", "on a trap they were waiting, so holding back doesn\u2019t help: the whole loss lands and the officer is hurt. If a Hold does not come off cleanly, waiting also costs No.10 trust \u22121 and Service \u22126 (the team is tied up)."]],
+      ["Full losses", "on a trap they were waiting, so holding back doesn\u2019t help: the whole loss lands and the officer is hurt."],
+      ["Waiting cost", "If a Hold does not come off cleanly, waiting costs No.10 trust \u2212" + Math.abs(window.OPMODEL.OPT.hold.trust) + " and Service \u2212" + Math.abs(window.OPMODEL.OPT.hold.service) + " (the team is tied up). A Hold that works costs nothing."],
+      ["Tired", "a Push leaves the officer Tired tomorrow as well: noticeably less likely to pull off their next plan."]],
     // the reason after the dot: plain and true to the state ({nm} officer code name, {sv} "she\u2019s"/"he\u2019s", {p} "her"/"his")
     why: { push: "ahead of {p} tail", pushTired: "{sv} exhausted", pushTrap: "they know {p} route", hold: "waiting for a safe gap", holdTrap: "they\u2019re watching the exits" },
     // officer pronouns for the reasons. Panel 6 B2: Ada she/her, Hollis he/his; anyone else (Sam) by name, with "the" for the
@@ -63,7 +70,7 @@
   const wfill = function (t, v) { return t.replace(/\{(\w+)\}/g, function (x, k) { return v[k] != null ? v[k] : x; }); };
   function terms(A, id, k, a, kit, trap) {
     const T = A.opTerms(id, k, a, kit, trap), nm = A.AG(k).code || A.first(k), m = function (n) { return n < 0 ? "\u2212" + (-n) : "+" + n; };
-    const S = A.S(), tired = (S.stress || {})[k] >= 3, W = WORDS;
+    const S = A.S(), tired = A.isTired ? A.isTired(k) : (S.stress || {})[k] >= 4, W = WORDS;
     const lossTxt = function (o) { const t = W.meters.filter(function (x) { return o[x[0]]; }).map(function (x) { return (x[1] + " " + m(o[x[0]])).replace(/ /g, "\u00a0"); }); return t.length ? t.join(", ") : W.lossNone; };
     // round 5: when a fail would take the top-bar Service to 0, or under 30 (no bold plans), the Worst case says so
     const svcTo = function (o) { const v = A.svc(), d = o.service || 0; if (d >= 0) return ""; return v + d <= 0 ? " (Service to 0)" : v >= 30 && v + d < 30 ? " (Service under 30)" : ""; };
@@ -159,16 +166,16 @@
     p.style.strokeDasharray = L; p.style.strokeDashoffset = L * (1 - w.r);
   }
   // the end of a live op: the case is resolved with the call that was made (also used to settle a call saved mid-op)
-  function settleCall(A, id, k, a, kit, trap, chosen) {
+  function settleCall(A, id, k, a, kit, trap, chosen, roll) {
     const T = A.opTerms(id, k, a, kit, trap), RV = terms(A, id, k, a, kit, trap).V;
-    A.resolve(id, k, a, kit, chosen === "push" ? { push: true, mod: T.push.mod, trap: trap, risk: RV.push.rl } : chosen === "abort" ? { abort: true, trap: trap } : { hold: true, mod: T.hold.mod, trap: trap, risk: RV.hold.rl });
+    A.resolve(id, k, a, kit, chosen === "push" ? { push: true, mod: T.push.mod, trap: trap, risk: RV.push.rl, roll: roll } : chosen === "abort" ? { abort: true, trap: trap } : { hold: true, mod: T.hold.mod, trap: trap, risk: RV.hold.rl, roll: roll });
   }
   // QA round 1 (N5): a call made before the app closed is settled on resume, before the desk opens again
   function settlePending() {
     const A = window.AH, S = A.S(), p = S.opPending; if (!p) return false;
     delete S.opPending; delete S.opLive; if (S.done && S.done[p.id]) return false;
     const c = A.CASES()[p.id], a = (c && c.approaches || []).filter(function (x) { return x.t === p.a.t; })[0] || p.a; // the live plan, not the saved copy
-    settleCall(A, p.id, p.k, a, p.kit, p.trap, p.c); return true;
+    settleCall(A, p.id, p.k, a, p.kit, p.trap, p.c, p.u); return true;
   }
   // QA round 3: an op that was on the radio (no call made yet) when the app closed starts again on resume, with the same
   // officer, plan, trap and tail, so closing the app can't be used to re-plan after hearing how it was going
@@ -183,10 +190,14 @@
     const total = fast ? 1500 : ({ low: 15000, med: 20000, high: 25000 }[a.risk] || 20000), askAt = 0.45;
     // No reply clock: the radio waits for your call, and nothing is ever chosen for you (Wayne, batch J)
     let t = 0, asked = false, ready = false, chosen = null, logged = 0, skipped = false;
-    const lost = again ? !!again.lost : A.rnd() < 0.35, ckey = "d" + A.S().day + "_" + id, st = { lostAt: null, abortAt: null };
+    const ckey = "d" + A.S().day + "_" + id, st = { lostAt: null, abortAt: null };
     // op-balance: is this one a trap? Decided once, before anything is said; the tell comes just before the question
     const trap = again ? !!again.trap : A.trapFor ? A.trapFor(id, k) : false; if (!again) A.S().opsRun = (A.S().opsRun || 0) + 1;
-    A.S().opLive = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, lost: lost }; A.save("briefing"); // QA round 3: see resumeLive
+    // GT-B007: the roll that settles this op is made now, so the radio can only sound alarmed when the op really is going wrong:
+    // the "I've lost her" beat is possible only if the roll is a loss on a Hold as well as on a Push (a Pull out is the sure loss anyway)
+    const T0 = A.opTerms(id, k, a, kit, trap), u = again && again.u != null ? again.u : A.rnd() * 100;
+    const lost = again ? !!again.lost : u >= T0.hold.odds ? A.rnd() < 0.7 : false;
+    A.S().opLive = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, lost: lost, u: u }; A.save("briefing"); // QA round 3: see resumeLive
     let tellTxt = null; // what the officer saw, repeated over the buttons so it can't scroll away
     pron = PRON[ckey] || null; eyesId = eyesFor(k, A);
     // Ash's two lines for this mission: one after the officer has eyes on, one just before the question
@@ -203,7 +214,10 @@
     // beats: 0 on the way, 1 in position (at the target), 2 eyes on, 3 the question, 4 seen there (or lost), 5 the end
     const beats = [fresh(LINES.travel, A), LINES.pos[0], fresh(LINES.mid, A), null, fresh(LINES.mid, A), fresh(LINES.end, A)], vb = [null, "pos", "eyes", null, lost ? "lost" : null, null];
     const AT = [0, ARR, 0.3, askAt, 0.62, 0.82], KIND = ["travel", "pos", "eyes", "ask", lost ? "lost" : "mid", "end"]; // when each beat is due (fraction of the op)
-    const line = function (i) { const L = voiced(k, vb[i]); if (L) { speak(k, vb[i]); if (vb[i] === "lost") st.lostAt = t / total; return said(L); } if (vb[i] === "lost") st.lostAt = t / total; return fill(beats[i], A, k, id); };
+    // after the call the radio follows the roll (the same one resolve() uses), so nobody says "Done." and then fails
+    const outcome = function () { return A.rollOutcome ? A.rollOutcome(id, k, a, kit, trap, chosen, u) : "mixed"; };
+    const afterCall = function (i) { if (!chosen || chosen === "abort") return null; if (i === 4 && !vb[4]) return pick(LINES.seen[outcome()], A); if (i === 5) return pick(LINES.done[outcome()], A); return null; };
+    const line = function (i) { const L = voiced(k, vb[i]); if (L) { speak(k, vb[i]); if (vb[i] === "lost") st.lostAt = t / total; return said(L); } if (vb[i] === "lost") st.lostAt = t / total; const ac = afterCall(i); return fill(ac || beats[i], A, k, id); };
     if (window.VOICE && VOICE.uncap) VOICE.uncap(); // N4: the desk caption fades as the radio opens; the line itself finishes
     A.render('<div data-screen="op" data-music="tense">' + mapHTML(A, id, k, a) + '<div class="card opcard"><div class="kicker">Live \u00b7 ' + esc(A.CASES()[id].where) + '</div><h2>' + esc(A.CASES()[id].title) + '</h2>' +
       '<div class="opmeta">' + A.face(k) + '<div><b>' + esc(A.AG(k).name) + '</b><br><span>' + esc(a.t) + ' \u00b7 Risk: ' + A.riskTag(A.riskLevel(A.oddsFor(id, k, a, kit))) + '</span></div></div>' +
@@ -215,16 +229,17 @@
       const m = $("opmark"), tg = document.querySelector(".optarget"); if (m && tg) p.dataset.d = Math.hypot(parseFloat(m.style.left) - parseFloat(tg.style.left), (parseFloat(m.style.top) - parseFloat(tg.style.top)) * 0.75).toFixed(1); // map-width %, for tests
       if (window.__opLog) window.__opLog.push({ kind: p.dataset.kind, d: +p.dataset.d, text: txt }); // tests read what was said where
       const sr = $("radiosr"); if (sr) sr.textContent = txt;
+      if (window.SFX && SFX.squelch && who !== "ash") SFX.squelch(); // Wayne 29 Nov: the radio keys up before an officer speaks
       if (window.SFX && SFX.crackle) SFX.crackle(0.5);
       if (fast || FEEL.reduce) { p.textContent = txt; r.scrollTop = r.scrollHeight; return; }
       let i = 0; p.classList.add("typing");
       const iv = setInterval(function () { i += 2; p.textContent = txt.slice(0, i); r.scrollTop = r.scrollHeight; if (i >= txt.length || !p.isConnected) { clearInterval(iv); p.textContent = txt; p.classList.remove("typing"); } }, 24);
     };
-    const finish = function () { clearInterval(timer); timer = null; delete A.S().opPending; delete A.S().opLive; settleCall(A, id, k, a, kit, trap, chosen); };
+    const finish = function () { clearInterval(timer); timer = null; delete A.S().opPending; delete A.S().opLive; settleCall(A, id, k, a, kit, trap, chosen, u); };
     const choose = function (c) {
       if (chosen) return; chosen = c; FEEL.buzz(c === "abort" ? "heavy" : "tap");
       // QA round 1 (N5): the call is saved the moment it is made, so closing the app before the result can't undo it
-      A.S().opPending = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, c: c }; A.save("briefing");
+      A.S().opPending = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, c: c, u: u }; A.save("briefing");
       $("opask").innerHTML = '<p class="opchose">' + esc(CHOICE[c].t) + '</p>'; const Lc = voiced(k, c); say(Lc ? said(Lc) : fill(LINES[c], A, k, id), "me", c); if (Lc) speak(k, c);
       if (c === "abort") { t = Math.max(t, total * 0.9); st.abortAt = t / total; logged = 99; } // they walk back along the route; nothing more is seen at the target
     };
@@ -237,7 +252,9 @@
     const officerAsks = function () {
       if (!$("opask") || chosen) return;
       if (trap && !tellTxt) { tellTxt = fill(fresh(LINES.trap, A), A, k, id); say("\u26a0 " + tellTxt, "warn", "tell"); } // the tell, before the question and the buttons
-      const La = voiced(k, "ask"); say(La ? said(La) : fill(pick(LINES.ask, A), A, k, id), "ask", "ask"); if (La) speak(k, "ask");
+      const La = voiced(k, "ask"), calm = !trap && A.previewBand && A.previewBand(A.opTerms(id, k, a, kit, false).hold.odds) === "Good chance";
+      // GT story audit: an officer who sounds alarmed on a plan that looks good contradicts the chip, so a calm plan gets a calm question (the recorded clips are captions only, apart from Ada's, which is neutral)
+      say(La && !(calm && La.nosrc) ? said(La) : fill(pick(calm ? LINES.askCalm : LINES.ask, A), A, k, id), "ask", "ask"); if (La && !(calm && La.nosrc)) speak(k, "ask");
       // Push / Hold / Pull out only appear once the officer has finished the question
       const scr = document.querySelector('[data-screen="op"]'); if (scr) scr.classList.add("asking");
       // panel 6 B4: and once the words have finished typing out on the radio (voice or not), so the buttons never land mid-sentence
@@ -267,7 +284,7 @@
       $("opask").innerHTML = (tellTxt ? '<p class="optell" role="note">\u26a0 <b>On the radio just now:</b> \u201c' + esc(tellTxt.replace(/^[^:]+:\s*/, "")) + "\u201d</p>" : "") + '<div class="opchoice">' + ["abort", "hold", "push"].map(function (c) { return '<button class="btn opbtn op-' + c + '" data-op="' + c + '"><b>' + CHOICE[c].t + '</b><small class="optrade">' + TD[c] + "</small></button>"; }).join("") + '<p class="opwait">The line stays open until you choose.</p>' + meansHTML() + "</div>";
       document.querySelectorAll("[data-op]").forEach(function (b) { b.onclick = function () { choose(b.getAttribute("data-op")); }; });
       bindMeans();
-      MENU.coach("op", "Halfway through, your officer asks for a call. <b>Push</b> is the long shot: worse odds than Hold, but three times the gains if it works; a fail costs more than a Hold and can blow their cover (likelier when they\u2019re stressed). <b>Hold</b> has the better odds and keeps them safe (unless it\u2019s a trap); if it only partly works or fails, waiting costs some Service, and a fail costs half of what the plan risks. <b>Pull out</b> brings them home safe and more loyal, but the case is lost and No.10 notices. Listen for signs of a trap. Risk dots, under their name and on each button, show how likely it is to fail: more filled dots, more risk. They wait for your answer.");
+      MENU.coach("op", "Halfway through, your officer asks for a call. <b>Push</b> is the long shot: worse odds than Hold, but three times the gains if it works; a fail costs more than a Hold and can blow their cover (likelier when they\u2019re stressed). <b>Hold</b> has the better odds and keeps them safe (unless it\u2019s a trap); if it only partly works or fails, waiting costs some Service, and a fail costs half of what the plan risks. <b>Pull out</b> brings them home safe and more loyal, and any kit item stays in the bag, but the case is lost, No.10 notices, and half the plan\u2019s hours are still gone. Listen for signs of a trap. Risk dots, under their name and on each button, show how likely it is to fail: more filled dots, more risk. They wait for your answer.");
     };
     if (timer) clearInterval(timer);
     moveMark(0, st);

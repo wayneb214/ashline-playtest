@@ -30,8 +30,14 @@
     if (!b) { b = document.createElement("div"); b.id = "capdock-b"; b.className = "capdock"; b.setAttribute("aria-hidden", "true"); v.parentNode.insertBefore(b, v.nextSibling); }
     return { t: t, b: b, v: v };
   }
+  // GT-B022: on the interview screen the answer buttons must never be squeezed or covered, so the caption floats over the
+  // (decorative) top of the page instead of taking a strip: it ignores taps and goes as soon as the page is scrolled
+  const floats = function () { return !!document.querySelector("#view .interro"); };
+  const root0 = function () { return document.documentElement.style; };
   function dock() {
     const el = $("subtitle"), s = spacers(); if (!s) return;
+    if (floats()) { s.t.style.height = "0px"; s.b.style.height = "0px"; root0().setProperty("--capt", "0px"); root0().setProperty("--capb", "0px"); document.body.classList.remove("cap-dock"); const up = !!(el && el.classList.contains("on")); document.body.classList.toggle("cap-float", up); s.v.dataset.cap0 = up ? (s.v.dataset.cap0 || String(Math.round(s.v.scrollTop))) : ""; if (!up) delete s.v.dataset.cap0; return; }
+    document.body.classList.remove("cap-float");
     const on = !!(el && el.classList.contains("on") && getComputedStyle(el).display !== "none");
     const root = document.documentElement.style;
     if (!on) { s.t.style.height = "0px"; s.b.style.height = "0px"; root.setProperty("--capt", "0px"); root.setProperty("--capb", "0px"); document.body.classList.remove("cap-dock"); return; }
@@ -45,6 +51,7 @@
   // slot: bottom unless a floating pop-up control sits there; page controls never matter because the strip pushes them clear
   function place(el) {
     el = el || $("subtitle"); if (!el) return;
+    if (floats()) { el.classList.add("top"); el.dataset.slot = "top"; el.dataset.overlap = "0"; requestAnimationFrame(dock); return; }
     if (!(el.dataset.slot && el.classList.contains("on") && el.dataset.keep === "1")) {
       const obs = obstacles(true), cost = {};
       ["bottom", "top"].forEach(function (slot) { el.classList.toggle("top", slot === "top"); const r = el.getBoundingClientRect(); cost[slot] = hit(r.top, r.height, r.left, r.right, obs); });
@@ -62,6 +69,8 @@
   };
   let viewT = 0;
   const watchView = function () { const v = $("view"); if (!v) return void setTimeout(watchView, 200); spacers(); new MutationObserver(function () { clearTimeout(viewT); viewT = setTimeout(function () { const el = $("subtitle"); if (el && el.classList.contains("on")) { el.dataset.keep = "0"; place(el); el.dataset.keep = "1"; } }, 120); }).observe(v, { childList: true }); };
-  watchView(); watchCap();
+  // a scrolled interview page puts its buttons where the floating caption was, so the caption leaves
+  const watchScroll = function () { const v = $("view"); if (!v) return void setTimeout(watchScroll, 200); v.addEventListener("scroll", function () { const el = $("subtitle"); if (!el || !el.classList.contains("on") || !floats()) return; const y0 = parseFloat(v.dataset.cap0); if (isFinite(y0) && Math.abs(v.scrollTop - y0) > 12) { el.classList.remove("on"); dock(); } }, { passive: true }); };
+  watchScroll(); watchView(); watchCap();
   window.POLISH = { placeCaption: place, obstacles: obstacles, dock: dock };
 })();

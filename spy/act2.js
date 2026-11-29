@@ -11,7 +11,7 @@
   const clampP = function (o) { return Math.max(8, Math.min(94, Math.round(o))); };
   const roll = function (p) { const f = FORCE(); if (f) return f; const r = A.rnd() * 100; return r < p * 0.7 ? "win" : r < p ? "mixed" : "loss"; };
   // panel 6 v10 (Wayne): plan styles are Careful / Measured / Bold, so they never clash with the risk dots
-  const RISK = { low: "Careful", med: "Measured", high: "Bold" };
+  const RISK = { low: "Slow", med: "Steady", high: "Quick" };
   D.UKPLACES.Manchester = [0.285, 0.47];
   ["manchester", "press"].forEach(function (id) { D.AGENTS.macrae.good.push(id); });
   ["watch", "recon"].forEach(function (id) { D.AGENTS.pryce.good.push(id); });
@@ -40,7 +40,7 @@
       brief: "Kesk has picked an old iron bridge over the River Vell, on the Varenian border. Walk it before tomorrow\u2019s dawn and count the cars.",
       approaches: [ap("Birdwatchers on the far bank", "Binoculars, flasks and a very dull afternoon.", 10, "low", 0, { safety: 6, secrecy: 4 }, { safety: -2 }, { safety: -8 }),
         ap("A charity cycle ride across it", "A dozen British cyclists in matching shirts. One of them is counting.", 4, "med", 1, { safety: 4, trust: 4 }, { trust: -2 }, { safety: -6, trust: -6 }),
-        ap("Under the bridge in a canoe", "Look at the girders, the mines, the boats. Wet and bold.", 0, "high", 2, { safety: 10 }, { safety: -4 }, { safety: -12 })],
+        ap("Under the bridge in a canoe", "Look at the girders, the mines, the boats. Wet and daring.", 0, "high", 2, { safety: 10 }, { safety: -4 }, { safety: -12 })],
       head: { win: "Tourists enjoy quiet day on the Vell", mixed: "Varenian border guards stop British cyclists", loss: "\u2018Canoeist\u2019 held near Varenian border" } },
     press: { kind: "officer", title: "Keep it off the front page", where: "Fleet Street, London", place: "London", home: true, due: 16, pen: { capital: -10 },
       brief: "The Evening Bugle knows a British officer is held in Kessgrad. If it runs the name tonight, the swap is off. Talk the editor down, or out-run him.",
@@ -373,7 +373,7 @@
   // ---------- the showdown (Day 6) ----------
   // Batch L: the readable tell. Kesk has studied how you played all week (your most-used risk level) and is ready
   // for it: that choice loses 12% (18% if your name leaked). The same clue is intercepted at the end of Day 5.
-  const STYLEW = { low: "careful", med: "measured", high: "bold" }; // panel 6 v13: the plan-style names (was "steady")
+  const STYLEW = { low: "slowly", med: "at a steady pace", high: "fast" }; // panel 6 v13: the plan-style names (was "steady")
   // Batch O tuning (12 clue-reading bot runs): reading the clue used to cost odds, since Kesk mostly expects the careful
   // option and the others start lower. Now a choice he doesn't expect gets +8%, and the base is 52 (was 46).
   const SD_BASE = 52, SURPRISE = 8;
@@ -427,7 +427,7 @@
   function haleCall(day) {
     const s = S(); s.cons = s.cons || {};
     const T = {
-      4: { text: "C, there\u2019s a Varenian trade delegation in Manchester, and the Chancellor wants that deal. Whatever you\u2019re doing near them, be careful.", opts: [{ k: "careful", t: "Promise to tread softly", chips: '<span class="chip">+6 No.10 trust</span><span class="chip risk-high">Bold plans in Manchester less likely to work</span>' }, { k: "firm", t: "Tell her the Grey House is in that hotel", chips: '<span class="chip risk-high">\u22124 No.10 trust</span><span class="chip risk-low">+4 Secrecy</span>' }] },
+      4: { text: "C, there\u2019s a Varenian trade delegation in Manchester, and the Chancellor wants that deal. Whatever you\u2019re doing near them, be careful.", opts: [{ k: "careful", t: "Promise to tread softly", chips: '<span class="chip">+6 No.10 trust</span><span class="chip risk-high">Quick plans (2 hours) in Manchester less likely to work</span>' }, { k: "firm", t: "Tell her the Grey House is in that hotel", chips: '<span class="chip risk-high">\u22124 No.10 trust</span><span class="chip risk-low">+4 Secrecy</span>' }] },
       5: { text: "C. I want our officer home, and I want it quiet. No headlines, no heroics. Can you do that?", opts: [{ k: "yes", t: "Yes, Prime Minister. Quiet.", chips: '<span class="chip">+6 No.10 trust</span>' }, { k: "honest", t: "Tell her it may not be quiet", chips: '<span class="chip risk-high">\u22124 No.10 trust</span><span class="chip risk-low">Loyalty +1 for every officer</span>' }] },
       6: { text: "C. Kesk is in London, and the Foreign Secretary knows. Bring me something by tonight, or bring me your resignation.", opts: [{ k: "tonight", t: "You\u2019ll have him by midnight", chips: '<span class="chip">+4 No.10 trust</span><span class="chip risk-high">Miss and it costs double</span>' }, { k: "letter", t: "Offer your resignation now, in a drawer", chips: '<span class="chip risk-low">+6 Service</span><span class="chip risk-high">\u22124 No.10 trust</span>' }] }
     }[day];

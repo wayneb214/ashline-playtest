@@ -75,7 +75,7 @@
       A.advance(1); A.meters(); A.save("briefing"); window.FEEL.buzz("loss");
       return board("No. That doesn\u2019t fit <b>" + D.SUSPECTS[who].name.toLowerCase() + "</b>, C. We\u2019ve lost an hour chasing it. (" + A.hh(s.hour) + ")", "ash_board_wrong");
     }
-    s.links[c] = who; window.FEEL.buzz("stamp");
+    s.links[c] = who; window.FEEL.buzz("stamp"); if (window.SFX && SFX.stamp) SFX.stamp();
     let msg = "Pinned. Red string from <b>" + cl.name.toLowerCase() + "</b> to <b>" + D.SUSPECTS[who].name.toLowerCase() + "</b>.";
     if (cl.unlock) { s.unlocked[cl.unlock] = true; msg += cl.unlock === "ferry" ? " <b>That\u2019s the ferry. Harwich intercept unlocked.</b>" : " <b>We know the car. Taking the driver first is unlocked.</b>"; }
     A.save("briefing"); board(msg, cl.unlock === "ferry" ? "ash_board_ferry" : cl.unlock ? "ash_board_car" : "ash_board_pin");
@@ -164,7 +164,7 @@
     const body = (res === "loss" ? (id === "courier" ? "Nothing. He walks out with his embassy\u2019s driver." : "Nothing. The solicitor arrives and the door closes.") : res === "mixed" ? "Something, not everything." : "Everything we needed.") +
       " The subject was <b>" + kind + "</b>: " + { proud: "Friendly worked", scared: "Hard worked", clever: "a Bluff worked" }[st.temper] + ". " + clueNote(found);
     const img = sub.art && res !== "loss" ? sub.art : "v-" + res;
-    A.finishCase(id, res, null, "Interview \u00b7 " + st.got + " of 2 answers", sub.head[res], ch, { win: "TALKED", mixed: "PARTIAL", loss: "SILENT" }[res], body,
+    A.finishCase(id, res, null, "Interview \u00b7 " + (st.got ? st.got + " of 2 answers" : "no answers given"), sub.head[res], ch, { win: "TALKED", mixed: "PARTIAL", loss: "SILENT" }[res], body,
       '<div class="kbwrap"><img class="vignette" src="' + A.pic(img) + '" alt=""></div>', found.length ? "New clue on the evidence board." : "No new clues.");
   }
 

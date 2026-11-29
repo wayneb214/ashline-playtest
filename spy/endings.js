@@ -112,10 +112,10 @@
     const f = foundAll(), N = NAMES(), keys = Object.keys(ART), unfound = keys.filter(function (k) { return !f[k] && k !== e; });
     const SEEN = "albion-replay-seen", first = !localStorage.getItem(SEEN); try { localStorage.setItem(SEEN, "1"); } catch (x) {}
     const tip = unfound.length ? unfound[Math.floor((A().rnd ? A().rnd() : Math.random()) * unfound.length)] : null;
-    const hard = first && window.REPLAY && REPLAY.unlocked();
+    const hard = !!window.REPLAY_HARD_NEW; window.REPLAY_HARD_NEW = false;
     A().render('<div data-screen="replay-pull"><div class="card dossier rpull">' + A().LH + '<div class="kicker" style="margin-top:8px">The end of this game</div><h2 id="rp-h" tabindex="-1">How close you came</h2>' +
       '<p class="rp-close" id="rp-close">' + closeLine(e) + "</p>" +
-      (hard ? '<p class="rp-unlock" role="status">\u2726 Hard mode unlocked: pick it when you start a new game.</p>' : "") +
+      (hard ? '<p class="rp-unlock" role="status">\u2726 Hard mode unlocked: you finished Standard. Pick it when you start a new game.</p>' : "") +
       '<h3 class="pasth" id="rp-gh">All endings \u00b7 ' + keys.filter(function (k) { return f[k]; }).length + " of " + keys.length + " found</h3>" +
       '<ul class="rp-grid" aria-labelledby="rp-gh">' + keys.map(function (k) {
         return f[k] ? '<li class="rp-card got' + (k === e ? " now" : "") + '"><img src="' + ART[k] + '" alt=""><b>' + A().esc(N[k] || "") + "</b><small>" + (k === e ? "This game" : "Found") + " \u00b7 " + ACT[k] + "</small></li>"
