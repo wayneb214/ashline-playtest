@@ -41,13 +41,10 @@
     tBusy = true; const q = TQ.shift();
     const t = document.createElement("div"); t.className = "toast " + (q[1] || ""); t.setAttribute("role", "status"); t.innerHTML = q[0];
     const host = document.getElementById("toasts") || (function () { const h = document.createElement("div"); h.id = "toasts"; document.body.appendChild(h); return h; })();
-    // dock inside the top bar, right of the menu button: only the meters sit there, and nothing there is tappable
-    const hud = document.getElementById("hud"), mb = document.getElementById("menu"), m = mb && !hud.classList.contains("hidden") ? mb.getBoundingClientRect() : null;
-    if (m && m.width) { const hr = hud.getBoundingClientRect(); host.style.top = Math.max(2, m.top - 4) + "px"; host.style.left = Math.round(m.right + 8) + "px"; host.style.right = "8px"; host.style.maxWidth = "none"; host.style.margin = "0"; host.classList.add("docked"); host.style.setProperty("--band", Math.round(hr.bottom - m.top + 2) + "px"); }
-    else { const tk = document.querySelector(".ticker"), r = tk && tk.getBoundingClientRect(); host.style.top = (r && r.height ? Math.max(0, r.top) : 8) + "px"; host.style.left = host.style.right = host.style.maxWidth = host.style.margin = ""; host.classList.remove("docked"); }
+    // GT-B022: the toast sits just under the top bar (over the ticker), never over the clock, the meters or the change labels
+    const hud = document.getElementById("hud"), tk = document.querySelector(".ticker"), hb = hud && !hud.classList.contains("hidden") ? hud.getBoundingClientRect() : null, r = tk && tk.getBoundingClientRect();
+    host.style.top = Math.round(r && r.height ? Math.max(hb ? hb.bottom : 0, r.top) : (hb ? hb.bottom : 8)) + 2 + "px"; host.style.left = host.style.right = host.style.maxWidth = host.style.margin = ""; host.classList.remove("docked");
     host.appendChild(t);
-    // Larger text can make a docked toast taller than the top bar, spilling over the page; drop the description then
-    if (host.classList.contains("docked") && host.getBoundingClientRect().top + t.offsetTop + t.offsetHeight > hud.getBoundingClientRect().bottom + 1) t.classList.add("short");
     if (overControl(t)) { t.remove(); TQ.unshift(q); tBusy = false; setTimeout(pump, 600); return; }
     requestAnimationFrame(function () { t.classList.add("on"); });
     let over = false; const end = function () { if (over) return; over = true; clearInterval(watch); t.classList.remove("on"); setTimeout(function () { t.remove(); tBusy = false; setTimeout(pump, 250); }, 350); };

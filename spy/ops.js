@@ -54,7 +54,7 @@
     meansBtn: "What do these words mean?",
     means: [["Risk", "{riskList}"],
       ["Partly works", "the job gets done, but not cleanly: the plan\u2019s smaller result, and no extra payoff for pushing."],
-      ["Best case", "what the top bar gains if it works. A Push has worse odds than a Hold, but makes the plan\u2019s gains three times as big (at least No.10 trust +" + window.OPMODEL.OPT.push.winMin.capital + ", Service +" + window.OPMODEL.OPT.push.winMin.service + ")."],
+      ["Best case", "what the top bar gains if it works. A Push has worse odds than a Hold, but makes the plan\u2019s gains three times as big (at least No.10 trust +" + window.OPMODEL.OPT.push.winMin.capital + ", Service +" + window.OPMODEL.OPT.push.winMin.service + "; No.10 trust from one case stops at +" + window.OPMODEL.OPT.push.winCap.capital + ")."],
       ["Service", "the second meter on the top bar: your officers\u2019 strength and morale. Under 30, they refuse the highest-risk plans until rested. The lower it is, the less likely every plan is to work. It can\u2019t end the game on its own."],
       ["Cover may be blown", "if a Push fails, the other side may get a look at the officer. If they do, the officer is out of the field for good."],
       ["Full losses", "on a trap they were waiting, so holding back doesn\u2019t help: the whole loss lands and the officer is hurt."],
@@ -98,6 +98,7 @@
   function meansHTML() { return '<button type="button" class="btn ghost opmeansbtn" id="opmeansbtn" aria-expanded="false" aria-controls="opmeans">' + WORDS.meansBtn + '</button><dl class="opmeans" id="opmeans" hidden>' + WORDS.means.map(function (x) { return "<dt>" + x[0] + "</dt><dd>" + x[1].replace("{riskList}", MENU.riskHTML("Filled dots show the chance it fails, lowest risk first:")) + "</dd>"; }).join("") + "</dl>"; }
   function bindMeans() { const b = document.getElementById("opmeansbtn"), d = document.getElementById("opmeans"); if (!b || !d) return; b.onclick = function () { const open = d.hidden; d.hidden = !open; b.setAttribute("aria-expanded", String(open)); if (open && d.scrollIntoView) d.scrollIntoView({ block: "nearest" }); }; }
   let timer = null;
+  const LOST_ON_LOSS = 0.5, LOST_ON_OTHER = 0.33; // how often the mid-op "lost contact" scare comes on a loss / on a win or partial
   // core officers have recorded radio lines (voice.js op_<k>_<beat>); the radio log shows exactly what is said
   // who the officer is watching, so "her", "him" or "them" matches the case (keyed by day, as case ids repeat)
   const PRON = { d1_defector: "her", d1_leak: "them", d1_sabotage: "them", d2_safehouse: "them", d2_exit: "them", d3_york: "her", d4_watch: "him", d4_manchester: "him", d5_recon: "them", d5_press: "him", d6_find: "him" };
@@ -125,7 +126,12 @@
   function said(L) { const t = L.text; return t.indexOf(L.who) === 0 ? L.who + ": " + t.slice(L.who.length).replace(/^[.,:;\u2014-]?\s*/, "") : L.who + ": " + t; }
   function speak(k, beat, delay) { const L = voiced(k, beat); if (!L) return false; const id = vid(k, beat); setTimeout(function () { if (document.getElementById("radio") || beat === "done") VOICE.now(id); }, delay || 0); return true; }
   function pick(arr, A) { return arr[Math.floor(A.rnd() * arr.length)]; }
-  function fill(s, A, k, id) { return s.replace(/\{n\}/g, A.AG(k).code || A.first(k)).replace(/\{w\}/g, A.CASES()[id].where); }
+  // the place a live op is at: after the cable judgement it is the port you chose, not the question
+  function placeOf(A, id) {
+    const w = A.CASES()[id].where, b = id === "sabotage" ? A.S().belief : null;
+    if (!b) return w; return b === "split" ? "Both ports, teams split" : b.charAt(0).toUpperCase() + b.slice(1);
+  }
+  function fill(s, A, k, id) { return s.replace(/\{n\}/g, A.AG(k).code || A.first(k)).replace(/\{w\}/g, placeOf(A, id)); }
   // the night map: the officer's marker walks a route across a painted London while the radio runs
   const ROUTES = ["M36 254 C 86 206, 120 214, 160 172 S 248 124, 296 112 S 344 66, 366 42", "M30 62 C 88 92, 110 150, 170 160 S 258 198, 300 228 S 348 250, 370 262", "M52 272 C 72 204, 140 190, 188 150 S 222 72, 280 62 S 340 90, 362 132"];
   // a painted map for where each mission happens; the London streets for the rest
@@ -193,10 +199,11 @@
     const ckey = "d" + A.S().day + "_" + id, st = { lostAt: null, abortAt: null };
     // op-balance: is this one a trap? Decided once, before anything is said; the tell comes just before the question
     const trap = again ? !!again.trap : A.trapFor ? A.trapFor(id, k) : false; if (!again) A.S().opsRun = (A.S().opsRun || 0) + 1;
-    // GT-B007: the roll that settles this op is made now, so the radio can only sound alarmed when the op really is going wrong:
-    // the "I've lost her" beat is possible only if the roll is a loss on a Hold as well as on a Push (a Pull out is the sure loss anyway)
+    // GT-B007 / Wayne (29 Nov): the roll that settles this op is made now, so the end line and the result always agree with it.
+    // The mid-op "I've lost her" scare is deliberately ambiguous: it comes on about half of the losses and a third of the others
+    // (wins and partials), so it never gives the outcome away. Only the scare is loose; the radio's last line follows the roll.
     const T0 = A.opTerms(id, k, a, kit, trap), u = again && again.u != null ? again.u : A.rnd() * 100;
-    const lost = again ? !!again.lost : u >= T0.hold.odds ? A.rnd() < 0.7 : false;
+    const lost = again ? !!again.lost : A.rnd() < (u >= T0.hold.odds ? LOST_ON_LOSS : LOST_ON_OTHER);
     A.S().opLive = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, lost: lost, u: u }; A.save("briefing"); // QA round 3: see resumeLive
     let tellTxt = null; // what the officer saw, repeated over the buttons so it can't scroll away
     pron = PRON[ckey] || null; eyesId = eyesFor(k, A);
@@ -219,7 +226,7 @@
     const afterCall = function (i) { if (!chosen || chosen === "abort") return null; if (i === 4 && !vb[4]) return pick(LINES.seen[outcome()], A); if (i === 5) return pick(LINES.done[outcome()], A); return null; };
     const line = function (i) { const L = voiced(k, vb[i]); if (L) { speak(k, vb[i]); if (vb[i] === "lost") st.lostAt = t / total; return said(L); } if (vb[i] === "lost") st.lostAt = t / total; const ac = afterCall(i); return fill(ac || beats[i], A, k, id); };
     if (window.VOICE && VOICE.uncap) VOICE.uncap(); // N4: the desk caption fades as the radio opens; the line itself finishes
-    A.render('<div data-screen="op" data-music="tense">' + mapHTML(A, id, k, a) + '<div class="card opcard"><div class="kicker">Live \u00b7 ' + esc(A.CASES()[id].where) + '</div><h2>' + esc(A.CASES()[id].title) + '</h2>' +
+    A.render('<div data-screen="op" data-music="tense">' + mapHTML(A, id, k, a) + '<div class="card opcard"><div class="kicker">Live \u00b7 ' + esc(placeOf(A, id)) + '</div><h2>' + esc(A.CASES()[id].title) + '</h2>' +
       '<div class="opmeta">' + A.face(k) + '<div><b>' + esc(A.AG(k).name) + '</b><br><span>' + esc(a.t) + ' \u00b7 Risk: ' + A.riskTag(A.riskLevel(A.oddsFor(id, k, a, kit))) + '</span></div></div>' +
       '<div class="radio" id="radio"></div><div class="sr-only" id="radiosr" aria-live="polite"></div><div class="opbarw"><div id="opbar" style="width:0%"></div></div><div id="opask"></div>' +
       '<button type="button" class="btn ghost opskip" id="opskip">Skip to decision \u23ed</button></div></div>', "Live operation. Listen to the radio, or skip to the decision.");

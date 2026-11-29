@@ -1800,3 +1800,21 @@ body:has([data-screen="op"].asking) #subtitle { display: none; }
 
 /* GT-B022: on the interview screen the caption floats over the top of the page and never takes a tap */
 body.cap-float .subtitle { pointer-events: none; }
+
+/* GT-B022: toasts sit under the top bar and never cover the clock or the meters; text stays 14px or more */
+#toasts .toast .tk, #toasts .toast small { font-size: 0.875rem; }
+#toasts .toast b { font-size: 1rem; }
+#toasts { top: calc(env(safe-area-inset-top, 0px) + 84px); }
+#toasts .toast { transform: translateY(8px); } #toasts .toast.on { transform: none; }
+
+/* GT-B035: the reserve list shows what each recruit is good at, in the same words as their file */
+.agent .strength { font-family: var(--type); font-size: 0.9375rem; color: #3a2e1c; margin-top: 4px; line-height: 1.3; }
+
+/* GT-B038: a hurt or tired recruit with no portrait for it: stronger tint and a badge on the picture (the officers with art are unchanged) */
+.pbw { position: relative; display: inline-block; flex-shrink: 0; line-height: 0; vertical-align: top; }
+.pbw.c-injured .portrait { filter: saturate(.4) contrast(1.1) brightness(.85) sepia(.3) hue-rotate(-12deg); }
+.pbw.c-tired .portrait { filter: saturate(.35) brightness(.78) contrast(1.05); }
+.pbw::after { content: attr(data-badge); position: absolute; right: -6px; bottom: -6px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px; display: grid; place-items: center; font: 700 0.875rem/1 var(--type, monospace); color: #fff; border: 2px solid #f6efdd; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+.pbw.c-injured::after { background: #a02323; } .pbw.c-tired::after { background: #6a5518; }
+.outcome .pbw { display: block; width: 120px; margin: 4px auto 12px; } .outcome .pbw .portrait { margin: 0; }
+.ohead .pbw { margin-right: 4px; }

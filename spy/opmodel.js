@@ -80,7 +80,7 @@
   // comes back Tired (-14% on their next plan) and rest() carries that into the next day (spy.js). A pushed win pays at least
   // No.10 trust +6, Service +4; Hold's waiting price is Service -8 when the job does not come off cleanly (best case still free).
   // Balanced with test/op-balance-sim.mjs (base 15-95): Push best in about 28% of normal situations, 28% at 80-95%; Pull out on 97% of traps.
-  const NOW = { OPT: { push: { mod: 2, gap: 2, gapFrom: 64, gapSlope: 0.6, winX: 3, winMin: { capital: 6, service: 4 }, lossX: 1.5, failCapital: -4, failService: -10, burn: 0.15, burnStress: 0.08, stress: 0, tiredOdds: 14 }, hold: { mod: 16, cap: 85, trust: -1, service: -8, waitOn: "notWin", stress: 0, lossX: 0.5, winMin: { capital: 2, service: 1 } }, abort: { trust: -6, loyal: 1 } },
+  const NOW = { OPT: { push: { mod: 2, gap: 2, gapFrom: 64, gapSlope: 0.6, winX: 3, winMin: { capital: 6, service: 4 }, winCap: { capital: 21 }, lossX: 1.5, failCapital: -4, failService: -10, burn: 0.15, burnStress: 0.08, stress: 0, tiredOdds: 14 }, hold: { mod: 16, cap: 85, trust: -1, service: -8, waitOn: "notWin", stress: 0, lossX: 0.5, winMin: { capital: 2, service: 1 } }, abort: { trust: -6, loyal: 1 } },
     TRAP: { rate: 0.2, push: -30, hold: -25, pushCap: 22, holdCap: 28, burn: 2 / 3, holdWound: true } };
   // panel 6 v2 as published (30f0bd0): the same without the 85% cap, kept for the report
   const V2 = { OPT: Object.assign({}, V5.OPT, { hold: Object.assign({}, V5.OPT.hold, { cap: 95 }) }), TRAP: V5.TRAP };

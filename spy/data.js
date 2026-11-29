@@ -85,7 +85,7 @@ window.AH_DATA = (function () {
   // GT-B002 (Wayne: files are a deduction puzzle): a case brief hints at what the job takes, in language an officer's file echoes
   // ("talk round", "unnoticed", "take charge", "paper trail", "doors", "rough", "road"). Nobody is told outright who suits what.
   const JOBS = {
-    defector: "He is frightened. He will need talking round, a quick road out, and someone to take charge on the night.",
+    defector: "She is frightened. She will need talking round, a quick road out, and someone to take charge on the night.",
     leak: "A frightened source who must be talked round, and a paper trail to read.",
     sabotage: "Someone has to watch the site without being noticed, and someone has to be ready if it turns rough.",
     safehouse: "A paper trail to check, and a locked door to get through.",
@@ -113,9 +113,9 @@ window.AH_DATA = (function () {
   };
 
   const DIFFICULTY = {
-    easy: { name: "Easy", txt: "Kinder odds, deadlines an hour later, setbacks cost less, two bugs in the locker. Starts at No.10 trust 55, Service 62.", odds: 10, due: 1, start: { capital: 55, service: 58 }, kit: { bug: 2, passport: 1, car: 1, key: 1 } },
-    standard: { name: "Standard", txt: "The day as written. Starts at No.10 trust 50, Service 54.", odds: 0, due: 0, start: { capital: 50, service: 50 }, kit: { bug: 1, passport: 1, car: 1, key: 1 } },
-    hard: { name: "Hard", txt: "Harsher odds, deadlines an hour earlier, shorter phone timers, no safe-house key. Starts at No.10 trust 40, Service 49. You start lower, so pull-outs (No.10 trust \u22126 on every difficulty) bite sooner: six take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
+    easy: { name: "Easy", txt: "Kinder odds, deadlines an hour later, setbacks cost less, two bugs in the locker. Starts at No.10 trust 55, Service 62.", odds: 10, lossX: 0.7, tight: 0, tightSd: 0, due: 1, start: { capital: 55, service: 58 }, kit: { bug: 2, passport: 1, car: 1, key: 1 } },
+    standard: { name: "Standard", txt: "The week as written: setbacks bite harder than on Easy, and Days 5 and 6 tighten. Starts at No.10 trust 50, Service 54.", odds: 0, lossX: 1.25, tight: -18, tightSd: -18, due: 0, start: { capital: 50, service: 50 }, kit: { bug: 1, passport: 1, car: 1, key: 1 } },
+    hard: { name: "Hard", txt: "Harsher odds, setbacks bite as hard as on Standard, the last two days tighten the most, deadlines an hour earlier, shorter phone timers, no safe-house key. Starts at No.10 trust 40, Service 49. You start lower, so pull-outs (No.10 trust \u22126 on every difficulty) bite sooner: six take you from 40 to under 10, and two nights in a row under 10 mean the sack.", odds: -10, lossX: 1.25, tight: -24, tightSd: -24, due: -1, start: { capital: 40, service: 45 }, kit: { bug: 1, passport: 1, car: 1, key: 0 } }
   };
 
   // first-run tips (shown once each, can be switched off)
@@ -177,7 +177,7 @@ window.AH_DATA = (function () {
   const TRAITS = {
     macrae: [{ n: "Charmer", risk: "med", v: 8, tx: "People open up to her" }, { n: "Cool head", calm: true, tx: "Strain hurts her odds less" }, { n: "Impatient", risk: "low", v: -6, tx: "Hates the slow way" }],
     pryce: [{ n: "Invisible", risk: "low", v: 8, tx: "Nobody notices him" }, { n: "Patient", cases: ["mole", "sabotage", "tail", "safehouse"], v: 6, tx: "Waits for the slip" }, { n: "Can\u2019t lie", risk: "high", v: -8, tx: "Bad under pressure" }],
-    hartley: [{ n: "Muscle", risk: "high", v: 8, tx: "Good when it gets rough" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 6, tx: "Knows every back road" }, { n: "Reckless", risk: "low", v: -6, tx: "Bored by careful work" }],
+    hartley: [{ n: "Muscle", risk: "high", v: 8, tx: "Good when it gets rough" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 6, tx: "Knows every back road" }, { n: "Reckless", risk: "low", v: -6, tx: "Bored by slow work" }],
     ada: [{ n: "Meticulous", risk: "low", v: 10, tx: "Better on slow plans (4 hours)" }, { n: "Analyst", risk: "med", v: 4, tx: "Reads the file twice" }, { n: "Green", risk: "high", v: -6, tx: "New to the field" }],
     hollis: [{ n: "Unflappable", tx: "Quick plans (2 hours) add no strain" }, { n: "Muscle", risk: "high", v: 6, tx: "Old soldier" }, { n: "Slow", risk: "med", v: -4, tx: "Takes his time" }],
     sam: [{ n: "Back roads", tx: "Every plan takes 1h less" }, { n: "Driver", cases: ["defector", "exit", "york", "exfil", "courier"], v: 8, tx: "Knows every road" }, { n: "Talker", risk: "low", v: -4, tx: "Can\u2019t sit still" }]

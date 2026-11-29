@@ -10,6 +10,9 @@
   // ending does not). The first Act 1 ending of any kind still opens the bonus day.
   const HKEY = "albion-hard-unlocked";
   const hardUnlocked = function () { try { return localStorage.getItem(HKEY) === "1"; } catch (e) { return false; } };
+  // GT-B037: before this rule, any Act 1 ending unlocked Hard. Players who had one then keep Hard: the first time the new rule loads,
+  // an existing Act 1 ending is carried over (once; endings from now on follow the Standard-only rule).
+  (function () { try { if (localStorage.getItem("albion-hard-rule2")) return; localStorage.setItem("albion-hard-rule2", "1"); if (unlocked() && localStorage.getItem(HKEY) !== "1") localStorage.setItem(HKEY, "1"); } catch (e) {} })();
   const UNLOCK_TXT = "Unlocked: the <b>bonus day</b> (on the title screen)";
   const HARD_TXT = "Unlocked: <b>Hard</b> mode (pick it when you start a new game)";
   function found(e) {
