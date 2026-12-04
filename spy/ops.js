@@ -200,7 +200,7 @@
     // op-balance: is this one a trap? Decided once, before anything is said; the tell comes just before the question
     const trap = again ? !!again.trap : A.trapFor ? A.trapFor(id, k) : false; if (!again) A.S().opsRun = (A.S().opsRun || 0) + 1;
     // GT-B007 / Wayne (29 Nov): the roll that settles this op is made now, so the end line and the result always agree with it.
-    // The mid-op "I've lost her" scare is deliberately ambiguous: it comes on about half of the losses and a third of the others
+    // The mid-op "I've lost her" scare is deliberately ambiguous: it comes on about half of the losses (Hold or Push) and a third of the others
     // (wins and partials), so it never gives the outcome away. Only the scare is loose; the radio's last line follows the roll.
     const T0 = A.opTerms(id, k, a, kit, trap), u = again && again.u != null ? again.u : A.rnd() * 100;
     const lost = again ? !!again.lost : A.rnd() < (u >= T0.hold.odds ? LOST_ON_LOSS : LOST_ON_OTHER);
@@ -245,6 +245,10 @@
     const finish = function () { clearInterval(timer); timer = null; delete A.S().opPending; delete A.S().opLive; settleCall(A, id, k, a, kit, trap, chosen, u); };
     const choose = function (c) {
       if (chosen) return; chosen = c; FEEL.buzz(c === "abort" ? "heavy" : "tap");
+      // Wayne (1 Dec): the scare is rolled again once the call is made, against the chosen call's own chance, so it comes on about half of the
+      // losses whichever call it was (a Push loss used to get the Hold threshold's rate, about 40%) and a third of the wins and partials.
+      // It still comes before the result and never shows it. A saved or forced op (`again`) keeps the scare it already had.
+      if (!again && (c === "hold" || c === "push")) { const l2 = A.rnd() < (u >= T0[c].odds ? LOST_ON_LOSS : LOST_ON_OTHER); vb[4] = l2 ? "lost" : null; KIND[4] = l2 ? "lost" : "mid"; if (A.S().opLive) A.S().opLive.lost = l2; }
       // QA round 1 (N5): the call is saved the moment it is made, so closing the app before the result can't undo it
       A.S().opPending = { id: id, k: k, a: a, kit: kit || null, trap: !!trap, c: c, u: u }; A.save("briefing");
       $("opask").innerHTML = '<p class="opchose">' + esc(CHOICE[c].t) + '</p>'; const Lc = voiced(k, c); say(Lc ? said(Lc) : fill(LINES[c], A, k, id), "me", c); if (Lc) speak(k, c);

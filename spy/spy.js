@@ -1346,14 +1346,54 @@
     // "gains x3" with both meters unchanged. A pushed win now always pays at least OPT.push.winMin on the top bar.
     // Wayne (29 Nov, decision 4): a held win pays a small positive too (the Embassy route's Hold best case used to change nothing)
     const wmin = op.push ? OPT.push.winMin : op.hold ? OPT.hold.winMin : null;
-    if (res === "win" && wmin) { const f = fold(delta), mn = wmin; let up = false;
+    // GT-B042: the minimum is on the top bar, which also carries the officer's new loyalty and stress (serviceMorale), so a tired officer's
+    // win tops the case up by what the morale takes away and the bar itself still moves by at least the minimum, as the Best case says
+    if (res === "win" && wmin) { const f = fold(delta), mor = op.push || op.hold ? serviceMorale(id, k, a, kitId, op, "win") : 0, mn = { capital: wmin.capital, service: Math.max(0, wmin.service - mor) }; let up = false;
       ["capital", "service"].forEach(function (m) { if ((f[m] || 0) < mn[m]) { delta[m] = (delta[m] || 0) + mn[m] - (f[m] || 0); up = true; } });
       if (up) Object.defineProperty(delta, "floor", { value: true }); }
     // Wayne (29 Nov, decision 2): ×3 on a big trust win was +42 in a day, so No.10 trust from one pushed win stops at OPT.push.winCap
     // (about half). The other meters still triple; the card and the Best case say so.
     const wcap = op.push && res === "win" ? OPT.push.winCap : null;
     if (wcap) { const f = fold(delta); if ((f.capital || 0) > wcap.capital) { delta.capital = (delta.capital || 0) - (f.capital - wcap.capital); Object.defineProperty(delta, "capped", { value: true }); } }
+    // GT-B041 / Wayne (1 Dec): a partial (a held or pushed plan that came off, but not cleanly) always costs less than the same call's failure,
+    // which is the Worst case the button shows: on every top-bar meter where the failure costs something, the partial costs at least one point
+    // less (a failure of 1 becomes a partial of 0). A Hold loss is halved but a plain partial was not, so a partial could be the worse of the two.
+    // Compared in top-bar terms, the way opLoss() states the Worst case: the case as shape() (what apply() does) + the call's own price + the
+    // officer's morale on the Service. The case part is topped up a point at a time until the partial's total clears the failure's.
+    if (res === "mixed" && (op.hold || op.push)) {
+      const worstD = shape(caseDelta(id, k, a, kitId, op, "loss")), lossPay = callPrice(op, "loss"), partPay = callPrice(op, "mixed");
+      const morL = serviceMorale(id, k, a, kitId, op, "loss"), morP = serviceMorale(id, k, a, kitId, op, "mixed");
+      ["capital", "service"].forEach(function (m) {
+        const lossTot = (worstD[m] || 0) + (lossPay[m] || 0) + (m === "service" ? morL : 0), want = lossTot < 0 ? lossTot + 1 : lossTot;
+        for (let i = 0; i < 200 && (shape(delta)[m] || 0) + (partPay[m] || 0) + (m === "service" ? morP : 0) < want; i++) { delta[m] = (delta[m] || 0) + 1; Object.defineProperty(delta, "bounded", { value: true, configurable: true }); }
+      });
+    }
     return delta;
+  }
+  // the officer's stress and loyalty after a result (GT-B042: the top-bar Service includes them through svcMor(), so a Best or Worst case that
+  // leaves them out is not what the bar then does). Pure: nothing is written; resolve() writes the answer and opLoss/opGain price it.
+  function officerShift(id, k, a, kitId, op, res) {
+    const cc = op.push ? "push" : op.hold ? "hold" : op.abort ? "abort" : null, kitD = op.abort ? { soft: true } : kitId ? D.KIT[kitId] : {};
+    const over = recIdx(id, k) !== CASES()[id].approaches.indexOf(a), st0 = S.stress[k], lo0 = S.loyal[k], worked = st0 >= 4, wrongSite = wrongSiteOf(id);
+    const planStress = kitD.calm || (AG(k).quirk === "steady" && a.risk === "high") ? 0 : a.stress;
+    const O = cc ? OPM.officer(cc, res, !!op.trap) : { stress: 0, lossStress: 1, plan: true, loyal: 0, wound: true, signOff: true, tired: false };
+    // Batch M: a pull-out is a clean exit, as the button says: no wound and no stress. op-balance: and +1 loyalty for having their back
+    return { O: O,
+      stress: op.abort ? st0 : clamp5(st0 + (O.plan ? planStress : 0) + O.stress + (res === "loss" && !kitD.soft && !wrongSite ? O.lossStress : res === "win" ? -1 : 0)),
+      loyal: op.abort ? clamp5(lo0 + O.loyal) : clamp5(lo0 + (res === "loss" ? -1 : res === "win" && a.risk === "low" ? 1 : 0) - (over ? 1 : 0) - (worked ? 1 : 0)) };
+  }
+  // how far the top-bar Service moves because of that officer's new loyalty and stress (the same sum as svcMor()). A failed Push may also burn
+  // the cover, or a stress of 5 sends the officer home: then they leave the team and their share of the morale goes with them.
+  function moraleMove(k, sh, gone) {
+    if ((S.roster || []).indexOf(k) < 0) return 0;
+    const part = function (l, st) { return (l - 3) * 2 - Math.max(0, st - 3) * 2; };
+    return (gone ? 0 : part(sh.loyal, sh.stress)) - part(S.loyal[k] == null ? 3 : S.loyal[k], S.stress[k] || 0);
+  }
+  function serviceMorale(id, k, a, kitId, op, res) {
+    // A failed Push may lose the officer (cover burned, or a stress of 5 sends them home): then their share of the morale leaves with them, which
+    // can raise the Service. The Worst case never counts on that: it is the worse of the two, so the bar can only do as well or better.
+    const sh = officerShift(id, k, a, kitId, op, res), stay = moraleMove(k, sh, false);
+    return res === "loss" && !op.hold && !op.abort ? Math.min(stay, moraleMove(k, sh, true)) : stay;
   }
   // the radio call's own price, paid straight onto the meters
   function callPrice(op, res) {
@@ -1363,14 +1403,14 @@
   // the on-screen meters (No.10 trust, Service) if this call fails: the case's losses as apply() shapes them, plus the call's price
   function opLoss(id, k, a, kitId, choice, trap) {
     const op = { push: choice === "push", hold: choice === "hold", abort: choice === "abort", trap: !!trap }, d = shape(caseDelta(id, k, a, kitId, op, "loss")), x = callPrice(op, "loss");
-    return { capital: (d.capital || 0) + (x.capital || 0), service: (d.service || 0) + (x.service || 0) };
+    return { capital: (d.capital || 0) + (x.capital || 0), service: (d.service || 0) + (x.service || 0) + serviceMorale(id, k, a, kitId, op, "loss") };
   }
   // panel 6 item 2: the on-screen meters if this call wins (or only partly works), the same way: the case's result as
   // apply() shapes it (a pushed win x3), plus the call's own price. Used by the buttons' Best case and the meanings panel.
   function opGain(id, k, a, kitId, choice, trap, res) {
     const op = { push: choice === "push", hold: choice === "hold", abort: choice === "abort", trap: !!trap }, d = shape(caseDelta(id, k, a, kitId, op, res || "win")), x = callPrice(op, res || "win");
     const bk = choice !== "abort" && S.day >= 4 ? NO10_BACK[res || "win"] || 0 : 0; // QA round 4: from Day 4, No.10's thanks for a closed case is part of the best case
-    return { capital: (d.capital || 0) + (x.capital || 0) + bk, service: (d.service || 0) + (x.service || 0) };
+    return { capital: (d.capital || 0) + (x.capital || 0) + bk, service: (d.service || 0) + (x.service || 0) + serviceMorale(id, k, a, kitId, op, res || "win") };
   }
   function resolve(id, k, a, kitId, op) {
     if (S.done[id]) return; // a case closes once: a second tap while the result is showing changes nothing
@@ -1392,18 +1432,16 @@
     if (wrongSite) res = "loss"; // the wrong site: the real target goes dark whatever happens where we were
     if (window.__SPY_FORCE__) res = window.__SPY_FORCE__;
     const delta = caseDelta(id, k, a, kitId, op, res); // before the officer's stress and loyalty move (the officer's own pick is read from them)
+    const sh = officerShift(id, k, a, kitId, op, res); // read here, with the same odds the buttons used (spending the 'flying' bonus below can change which plan the file recommends)
     if (flyOn()) S.flyDay = S.day; // the +5% is spent on the first plan sent today (QA round 4: after caseDelta, so the officer's own pick, and the Best case built on it, read the same odds the buttons did)
     if (kitId && !op.abort) S.kit[kitId]--; // GT-B018: pulled out before it was used: the kit item stays in the bag
     const st0 = S.stress[k], lo0 = S.loyal[k], over = recIdx(id, k) !== s.approaches.indexOf(a), worked = st0 >= 4;
     const fitK = AG(k).good.indexOf(id) >= 0, recK = !over; // for the log (the Service side is in caseDelta)
     S.styles = S.styles || { low: 0, med: 0, high: 0 }; S.styles[a.risk]++;
-    const planStress = kitD.calm || (AG(k).quirk === "steady" && a.risk === "high") ? 0 : a.stress;
-    // what the radio call does to the officer (opmodel.js). No call (a case resolved straight off): the old rules.
-    const O = cc ? OPM.officer(cc, res, !!op.trap) : { stress: 0, lossStress: 1, plan: true, loyal: 0, wound: true, signOff: true, tired: false };
-    // Batch M: a pull-out is a clean exit, as the button says: no wound and no stress. op-balance: and +1 loyalty for having their back
-    if (!op.abort) S.stress[k] = clamp5(S.stress[k] + (O.plan ? planStress : 0) + O.stress + (res === "loss" && !kitD.soft && !wrongSite ? O.lossStress : res === "win" ? -1 : 0));
-    if (!op.abort) S.loyal[k] = clamp5(S.loyal[k] + (res === "loss" ? -1 : res === "win" && a.risk === "low" ? 1 : 0) - (over ? 1 : 0) - (worked ? 1 : 0));
-    else S.loyal[k] = clamp5(S.loyal[k] + O.loyal);
+    // what the radio call does to the officer (opmodel.js). No call (a case resolved straight off): the old rules. One function (officerShift),
+    // so the buttons' Best and Worst case (opGain / opLoss) and this result move the officer, and so the Service bar, the same way.
+    const O = sh.O;
+    S.stress[k] = sh.stress; S.loyal[k] = sh.loyal;
     const want = shape(delta); // QA round 4: what the case meant to move, before the 0-100 limit (Show the maths lists the limit on its own)
     const ch = apply(delta), gain = (ch.capital || 0) > 0 || (ch.service || 0) > 0;
     // the price of the radio call, exactly as the button said
@@ -1533,7 +1571,15 @@
   function finishCase(id, res, k, appr, head, ch, stampWord, body, imgHtml, hintTxt) {
     if (S.done[id]) return; // already closed today (a double tap during the evidence still)
     // Batch L: in Act 2 the Prime Minister hears about every case you close, so good work wins No.10 trust back
-    const planCh = ch; ch = Object.assign({}, ch || {}); const back = no10Back(res, ch);
+    const planCh = Object.assign({}, ch || {}); ch = Object.assign({}, ch || {}); const back = no10Back(res, ch);
+    // GT-B045: the card says what the top bar did (the same move as the change label on the bar), not the case's raw meter figure: the Service
+    // bar also carries the officers' loyalty and stress, and a caught mole leaves the team, so +14 on the meter could be +10 on the bar
+    [["capital", score(S.meters.capital)], ["service", svc()]].forEach(function (x) {
+      if (shownM[x[0]] == null) return;
+      const d = x[1] - shownM[x[0]], pd = d - (x[0] === "capital" ? back : 0);
+      if (d) ch[x[0]] = d; else delete ch[x[0]];
+      if (pd) planCh[x[0]] = pd; else delete planCh[x[0]];
+    });
     S.done[id] = res; S.heads.push(head); S.log.push({ id: id, k: k, res: res, appr: appr, head: head, fit: S.lastWhy && S.lastWhy.id === id && S.lastWhy.k === k ? S.lastWhy.fit : null, rec: S.lastWhy && S.lastWhy.id === id && S.lastWhy.k === k ? S.lastWhy.rec : null });
     if (S.lastWhy && S.lastWhy.id === id && S.lastWhy.k === k) S.craft = (S.craft || []).concat([(S.lastWhy.fit ? 0.7 : 0) + (S.lastWhy.rec ? 0.3 : 0)]);
     meters(ch); ticker(); save("briefing"); FEEL.buzz(res === "loss" ? "loss" : "win");
@@ -1994,9 +2040,10 @@
   }
   // a plain warning on the desk when a gauge is close to ending the week
   function lowWarn() {
-    const m = S.meters || {};
-    if (m.capital != null && m.capital <= 25) return "No.10 trust is low (" + m.capital + "/100). Wins win it back.";
-    if (m.service != null && m.service <= 25) return "Service is low (" + m.service + "/100). Under 30, officers refuse the highest-risk plans, and the lower it goes, the less likely every plan is to work. Safer plans and the right officer protect it.";
+    // GT-B043: the figures are the top bar's (Service includes the officers' loyalty and stress), so the warning and the bar can't disagree
+    const t = score(S.meters.capital), v = svc();
+    if (S.meters.capital != null && t <= 25) return "No.10 trust is low (" + t + "/100). Wins win it back.";
+    if (S.meters.service != null && v <= 25) return "Service is low (" + v + "/100). Under 30, officers refuse the highest-risk plans, and the lower it goes, the less likely every plan is to work. Safer plans and the right officer protect it.";
     return "";
   }
   // the radio bulletin read over the front page: one per day, one per ending
@@ -2097,7 +2144,7 @@
   // shared with day2.js
   window.AH = { intro: intro, echoFate: echoFate, caseReadout: caseReadout, HEADS: HEADS, D: D, $: $, esc: esc, pic: pic, rnd: function () { return rnd(); }, S: function () { return S; }, hh: hh, LH: LH, dueOf: dueOf, late: late, AG: AG, first: first,
     render: render, ash: ash, tip: tip, face: face, condOf: condOf, meters: meters, ticker: ticker, liveHead: liveHead, save: save, advance: advance, apply: apply, deltas: deltas, headline: headline,
-    opLoss: opLoss, opGain: opGain, restFor: rest, sab: sab, rollOutcome: rollOutcome, rollRes: rollRes, bandPct: bandPct, partBand: partBand, partOf: partOf, cleanOf: cleanOf, overnightText: overnightText, OVERNIGHT: OVERNIGHT, isTired: isTired, pro: pro, tipNo: tipNo, tipsOrder: TIPS_ORDER, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, showdownTight: showdownTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, failLine: failLine, failMeters: failMeters, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
+    opLoss: opLoss, opGain: opGain, serviceMorale: serviceMorale, restFor: rest, sab: sab, rollOutcome: rollOutcome, rollRes: rollRes, bandPct: bandPct, partBand: partBand, partOf: partOf, cleanOf: cleanOf, overnightText: overnightText, OVERNIGHT: OVERNIGHT, isTired: isTired, pro: pro, tipNo: tipNo, tipsOrder: TIPS_ORDER, RISK: RISK, riskLevel: riskLevel, riskDots: riskDots, riskTag: riskTag, effTx: effTx, chanceTx: chanceTx, caseDelta: caseDelta, shape: shape, phone: phone, briefing: briefing, accuse: accuse, agentCard: agentCard, morale: morale, loseOfficer: loseOfficer, summary: summary, diff: diff, clamp5: clamp5, CASES: CASES, store: store, pips: pips, finishCase: finishCase, benchLine: benchLine, moleCaught: moleCaught, moleText: moleText, freeAgents: freeAgents, chrome: chrome, dossier: dossier, officerFile: officerFile, caseFile: caseFile, lesson: lesson, svc: svc, score: score, scores: scores, relabel: relabel, svcShown: svcShown, driftOf: driftOf, markBar: markBar, barText: barText, readJ: readJ, endingsHTML: endingsHTML, pastGames: pastGames, playDay: playDay, pastGamesHTML: pastGamesHTML, title: title, daySelect: daySelect, canReplayDay: function () { return !!loadJSON(DAY2); }, muteBtn: muteBtn, resumeScreen: resume, restartDay: restartDay, resolve: resolve, openCase: openCase, caseImg: function (id) { return "img/h-" + (HEADS[id] || "york") + ".jpg"; }, oddsFor: oddsFor, weekTight: weekTight, showdownTight: showdownTight, fitMark: fitMark, showFitMark: showFitMark, showExactPreview: showExactPreview, showExactPlan: showExactPlan, oddsChip: oddsChip, failLine: failLine, failMeters: failMeters, previewBand: previewBand, unlockedApproaches: unlockedApproaches, chaseFitMark: chaseFitMark, opTerms: opTerms, trapFor: trapFor, officerFile: officerFile, sackCount: sackCount, echoesOf: echoesOf, echoFate: echoFate, echoCard: echoCard, echoChip: echoChip, storyLine: storyLine, callTally: callTally, sacked: sacked, sackRule: sackRule, no10Night: no10Night, SACK_LOW: SACK_LOW, OPM: OPM, fold: fold, oddsParts: oddsParts, statusName: statusName, gradeOf: gradeOf, gradeScore: gradeScore, boardScore: boardScore, lowerFirst: lowerFirst, fileNo: fileNo, outNow: outNow, returning: returning, coldOpen: coldOpen, diffAfterDay1: diffAfterDay1, gradeParts: gradeParts, fresh: function (p, t) { fresh(p, t); }, FAST: FAST, svcLow: svcLow, flyOn: flyOn, no10Took: no10Took, NO10_TAKE: NO10_TAKE, end6Letter: end6Letter, fileWhy: fileWhy, pmLine: pmLine, craftNote: craftNote, eodPaper: eodPaper, eodNewGame: eodNewGame, vary: vary, PM_LINES: PM_LINES, GRADE_AT: GRADE_AT, accuseResolve: accuseResolve, recIdx: recIdx, remaining: remaining, lowWarn: lowWarn, missDelta: missDelta, applyMiss: applyMiss, dayText: dayText, confirmEndDay: confirmEndDay, missedLogs: missedLogs, missLine: missLine, missCopy: missCopy, quoteFile: quoteFile, caseTitle: caseTitle, settleDay: settleDay };
 
   fresh();
   if (/[?&]trailer=1/.test(location.search)) CINE.trailer();

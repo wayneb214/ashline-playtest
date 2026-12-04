@@ -141,7 +141,7 @@
       },
       miss: function () {
         C().panic.choice = "missed"; s.loyal[k] = a.clamp5(s.loyal[k] - 2); s.stress[k] = a.clamp5(s.stress[k] + 1); a.advance(0);
-        after("MISSED", "loss", "Nobody answered", a.first(k) + " rang three times from a hotel lobby. Nobody picked up. <b>They won\u2019t forget it.</b> Loyalty \u22122.", {}, null, k);
+        after("MISSED", "loss", "Nobody answered", a.first(k) + " rang three times from a hotel lobby. Nobody picked up. <b>" + (function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })(a.pro(k, 0)) + " won\u2019t forget it.</b> Loyalty \u22122.", {}, null, k);
       } });
   }
   // Day 2: No.10 asks about Bath
