@@ -701,7 +701,7 @@ body.in-cine #rain { opacity: .85; }
 .sheet details { border-top: 1px solid rgba(0,0,0,.12); padding: 10px 0; }
 .sheet summary { font-weight: 700; cursor: pointer; min-height: 28px; }
 body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
-.sheet .coach { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-t) + 70px); z-index: 70; max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; background: #1b2a22; color: #f3ead6; border: 1px solid var(--brass); border-radius: 8px; padding: 10px 12px; font-size: .9375rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,.6); opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
+.coach { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-t) + 70px); z-index: 70; max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; background: #1b2a22; color: #f3ead6; border: 1px solid var(--brass); border-radius: 8px; padding: 10px 12px; font-size: .9375rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,.6); opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
 .coach.on { opacity: 1; transform: none; }
 .coach b { color: var(--brass-hi); font: 700 0.875rem var(--type, monospace); letter-spacing: .06em; text-transform: uppercase; }
 .coach span { flex: 1; }
@@ -1423,6 +1423,9 @@ body:has(.cine-ask) #subtitle { display: none; }
 /* coach tip: a second button to switch every tip off */
 .coach .cbtns { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .coach .coachoff { font-size: .875rem; }
+/* GT-B048: the tip is a fixed card under the top bar (it was in the page flow, below the screen and under #hintbar), kept inside the screen on a short phone, buttons side by side so the text keeps the width */
+.coach > span:not(.cbtns) { max-height: calc(100vh - var(--safe-t, 0px) - 84px - 78px); overflow-y: auto; }
+@media (max-width: 600px) { .coach { flex-wrap: wrap; } .coach > span:not(.cbtns) { flex: 1 1 60%; } .coach .cbtns { flex: 1 1 100%; flex-direction: row; } .coach .cbtns button { flex: 1; } }
 
 /* the "Tap a file" hint is hidden while a file is open on the desk */
 body:has(#dk-file) #hintbar { visibility: hidden; }
@@ -1818,3 +1821,10 @@ body.cap-float .subtitle { pointer-events: none; }
 .pbw.c-injured::after { background: #a02323; } .pbw.c-tired::after { background: #6a5518; }
 .outcome .pbw { display: block; width: 120px; margin: 4px auto 12px; } .outcome .pbw .portrait { margin: 0; }
 .ohead .pbw { margin-right: 4px; }
+
+/* GT-B049: on a phone a result card gets the whole strip above the Ash caption: the tip bar is hidden while a result card is up
+   (the card already says what moved), and the caption drops into the space it left, so the card is never under either bar */
+@media (max-width: 600px) {
+  body:has(#view .card.outcome) #hintbar { display: none; }
+  body:has(#view .card.outcome) .subtitle:not(.top) { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+}

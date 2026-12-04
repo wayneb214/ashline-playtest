@@ -301,7 +301,7 @@
     const c = C(), out = [];
     if (pick("bath") === "doctor") out.push({ g: 1, t: "Day 1 \u00b7 Our doctor rode with Vass. He talked on Thursday." });
     if (pick("ferry") === "follow") out.push({ g: 1, t: askOf("ferry").why });
-    if (c.panic && c.panic.choice === "missed") out.push({ g: 0, t: "Day 1 \u00b7 You missed " + A().first(c.panic.k) + "\u2019s call. They remember." });
+    if (c.panic && c.panic.choice === "missed") out.push({ g: 0, t: "Day 1 \u00b7 You missed " + A().first(c.panic.k) + "\u2019s call. " + (function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })(A().pro(c.panic.k, 0)) + " remembers." });
     if (c.hale2 === "missed") out.push({ g: 0, t: "Day 2 \u00b7 You missed the Prime Minister\u2019s call." });
     return out;
   }

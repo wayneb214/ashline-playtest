@@ -21,6 +21,13 @@
       '<button class="btn primary" id="go">To the desk</button></div>');
     $("go").onclick = function () { s.seenIntro = true; A.briefing(); };
   }
+  // the caught mole is one named officer: say he/she/Sam, never "they" (tokens {he} {He} {his} {His} in the Day 2 mole lines)
+  function pn(t) {
+    const k = S().mole;
+    if (!k || t.indexOf("{") < 0) return t;
+    const cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
+    return t.replace(/\{(he|He|his|His)\}/g, function (m, w) { const v = A.pro(k, w.toLowerCase() === "he" ? 0 : 2); return w === "He" || w === "His" ? cap(v) : v; });
+  }
   function titleOf(id) { return id === "mole2" ? (A.moleCaught() ? "Question the mole" : "The mole, second chance") : D.SITS2[id].title; }
   function unlinked() { const s = S(); return Object.keys(s.clues).filter(function (c) { return !s.links[c]; }).length; }
   function line(gone) {
@@ -101,8 +108,8 @@
     courier: { who: "The courier", img: "courier", rounds: ["He sits with the unsealed bag on the table between you.", "You ask who packed the bag.", "You ask where the others are going.", "His embassy will ring in ten minutes."],
       gives: ["\u201cA tall man paid me in Bath. Cash. Very tall. Didn\u2019t give a name.\u201d", "\u201cThey have a ferry tonight. Three berths. Harwich.\u201d He writes the booking reference on your file. <b>The Ferry booking goes up on the evidence board.</b> Pin it to the tall man to unlock a quiet intercept at Harwich."], clue: "ticket", art: "v-airport",
       head: { win: "Man held at London airport \u2018helping police\u2019", mixed: "Airport passenger questioned and released", loss: "Varenian protest over airport \u2018harassment\u2019" } },
-    mole2: { who: null, img: null, rounds: ["They sit very straight in the windowless room on the fourth floor.", "You ask who they rang last night.", "You ask what they gave the Grey House.", "Their solicitor is on the stairs."],
-      gives: ["\u201cI never met them. I only ever rang a number.\u201d", "They write the number down. Ash has it traced in minutes: the team leader\u2019s phone."], clue: "phone", art: null,
+    mole2: { who: null, img: null, rounds: ["{He} sits very straight in the windowless room on the fourth floor.", "You ask who {he} rang last night.", "You ask what {he} gave the Grey House.", "{His} solicitor is on the stairs."],
+      gives: ["\u201cI never met them. I only ever rang a number.\u201d", "{He} writes the number down. Ash has it traced in minutes: the team leader\u2019s phone."], clue: "phone", art: null,
       head: { win: "Albion House insider \u2018co-operating\u2019, say sources", mixed: "Solicitor arrives at Albion House for detained officer", loss: "Detained officer \u2018says nothing\u2019 as hunt goes on" } }
   };
   const RETORT = { friendly: "Your kindness gets a thin smile. \u201cTea won\u2019t help you.\u201d", hard: "Shouting gets nothing but folded arms. \u201cI want my embassy.\u201d", bluff: "\u201cYour file is empty. I can see it from here.\u201d" };
@@ -130,7 +137,7 @@
     A.render('<div class="interro card"><div class="lh">INTERVIEW ROOM \u00b7 ' + (id === "courier" ? "WEST LONDON AIRPORT" : "ALBION HOUSE, FOURTH FLOOR") + " \u00b7 " + A.hh(s.hour) + '</div><figure class="mood-' + mood(st) + (st.last ? " fresh" : "") + '"><img src="' + A.pic(img) + '" alt="' + esc(who) + ' across the table, looking ' + mood(st) + '"><figcaption>' + esc(who) + ' <span class="moodchip">' + MOODW[mood(st)] + "</span></figcaption></figure>" +
       roundBar(st) +
       '<ul class="transcript">' + st.lines.map(function (l) { return '<li class="' + l.c + '">' + l.t + "</li>"; }).join("") +
-      '<li class="cue">' + esc(sub.rounds[st.round] || "") + ' <span class="tell">' + esc(T.tell) + "</span></li></ul></div>" + A.tip("interro") +
+      '<li class="cue">' + esc(pn(sub.rounds[st.round] || "")) + ' <span class="tell">' + esc(T.tell) + "</span></li></ul></div>" + A.tip("interro") +
       '<div class="tones">' + Object.keys(TONES).map(function (k) { return '<button class="card appr tone" data-q="' + k + '"><div class="t">' + TONES[k].t + '</div><p style="margin:0">' + TONES[k].d + "</p></button>"; }).join("") + "</div>" +
       '<button class="btn ghost" id="back">Come back later</button>', "Read the tell. One tone works on this one.");
     document.querySelectorAll("[data-q]").forEach(function (b) { b.onclick = function () { ask(id, b.getAttribute("data-q")); }; });
@@ -141,7 +148,7 @@
     st.lines.push({ c: "you", t: "You: <i>" + TONES[tone].t + "</i>" });
     const vk = id === "mole2" ? "int_mole2_" + s.mole + "_" : "int_courier_";
     st.used = st.used || {}; const again = (st.used[tone] = (st.used[tone] || 0) + 1) > 1;
-    if (D.TEMPERS[st.temper].works === tone) { st.lines.push({ c: "gave", t: sub.gives[st.got] }); if (window.VOICE && VOICE.lines[vk + "give" + st.got]) VOICE.play(vk + "give" + st.got); st.got++; st.last = { ok: true, tone: tone }; window.FEEL.buzz("win"); }
+    if (D.TEMPERS[st.temper].works === tone) { st.lines.push({ c: "gave", t: pn(sub.gives[st.got]) }); if (window.VOICE && VOICE.lines[vk + "give" + st.got]) VOICE.play(vk + "give" + st.got); st.got++; st.last = { ok: true, tone: tone }; window.FEEL.buzz("win"); }
     else {
       // a different reply each time you try the same thing, and the subject hardens
       const v2 = again && window.VOICE && VOICE.lines[vk + tone + "2"];
@@ -177,7 +184,7 @@
       mixed: "We have <b>the driver</b>, held at the services. The ferry cleared Harwich at 23:10 with the other two aboard. In the car: a road atlas with <b>York</b> circled, and a case marked <b>PALE HOUR</b>, empty.",
       loss: "The night ferry cleared the harbour wall at 23:10. On the quay, a hat in a puddle and nobody under it. <b>They\u2019re gone.</b> At nine tomorrow the Varenian ambassador wants to see you, personally, at Downing Street."
     }[exitRes()];
-    const mole = caught ? "Upstairs, the mole has asked to see you. Alone. <b>\u201cThere is a fourth name,\u201d</b> they say." : "<b>And somebody inside Albion House rang that ferry office at ten past eleven.</b>";
+    const mole = caught ? "Upstairs, the mole has asked to see you. Alone. <b>\u201cThere is a fourth name,\u201d</b> " + pn("{he}") + " says." : "<b>And somebody inside Albion House rang that ferry office at ten past eleven.</b>";
     return '<div class="flash-card ferry" id="flash"><div class="bar"><span class="stamp">FLASH \u00b7 MOST IMMEDIATE</span><span class="time">23:52 \u00b7 HARWICH</span></div><div class="tele"><span class="hdr">TO: C &nbsp;\u00b7&nbsp; FROM: ASHBY, ALBION HOUSE<br>HMG \u00b7 TOP SECRET \u00b7 UK EYES ONLY</span>C \u2014 ' + body + "<br><br>" + mole + "<br><br>\u2014 Ash</div></div>";
   }
   // batch 2: three leads, two subheads each (A.vary keeps one for the game), and the picture for the page

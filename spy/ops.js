@@ -39,12 +39,14 @@
   //   them, halved on a non-trap Hold, plus the call's price),
   //   {trust} No.10 trust change, {loyal} WORDS.loyal, {risk} the risk dots (A.riskDots), {why} WORDS.why.
   const WORDS = {
-    labels: { best: "Best case", worst: "Worst case", outcome: "Outcome", cost: "Cost", risk: "Risk" },
+    labels: { best: "Best case", worst: "Worst case", outcome: "Outcome", cost: "Cost", risk: "Risk", note: "" },
     // panel 6 items 2 and 7: the Best case is the real meters on a win ({gain}, A.opGain), and a failed Hold shows its real
     // (half) losses. Panel 6 v3: no "(halved)" label, players work it out; v5: no "{nm} safe" either (a trap Hold still says "{nm} hurt")
-    push: [["best", "{gain}"], ["worst", "{loss}, cover may be blown"], ["risk", "{risk} \u00b7 {why}"]],
-    hold: [["best", "{gain}"], ["worst", "{loss}"], ["risk", "{risk} \u00b7 {why}"]],
-    holdTrap: [["best", "{gain}"], ["worst", "{nm} hurt, full losses: {loss}"], ["risk", "{risk} \u00b7 {why}"]],
+    push: [["best", "{gain}"], ["worst", "{loss}, cover may be blown"], ["risk", "{risk}{pct} \u00b7 {why}"]],
+    // GT-B047 (Wayne, 4 Dec): said under the Push button whenever a failed Push could really send the officer home (their stress would reach 5)
+    pushSick: ["note", "{nm} is stressed: a fail may mean sick leave or a blown cover."],
+    hold: [["best", "{gain}"], ["worst", "{loss}"], ["risk", "{risk}{pct} \u00b7 {why}"]],
+    holdTrap: [["best", "{gain}"], ["worst", "{nm} hurt, full losses: {loss}"], ["risk", "{risk}{pct} \u00b7 {why}"]],
     abort: [["outcome", "{nm} home safe, case lost"], ["cost", "{trust}, {loyal}"], ["risk", "none"]],
     loyal: { gain: "loyalty {n}", top: "loyalty already at the top" },
     // the meters by their on-screen names (D.METERS), in the order the top bar shows them; nothing lost: WORDS.lossNone
@@ -79,19 +81,22 @@
     // round 4 (Wayne): each call shows its TRUE dots from its own chance; Push's chance is never above Hold's, so it never shows
     // fewer dots, but the two can share a count. (Was panel 6 v7: Push one more on a tie.)
     let rh = A.riskLevel(T.hold.odds), rp = A.riskLevel(T.push.odds);
-    const pr = W.pron[k] || W.pron.other, base = { nm: nm, sv: wfill(pr.sv, { nm: nm }), p: pr.p };
+    // Wayne, 4 Dec: on Hard only, the buttons show the same clean chance the result card gives ("Clean chance 62%"); the header dots and the risk dots stay
+    const hardPct = function (o) { return S.diff === "hard" ? " \u00b7 Clean chance " + A.cleanOf(o) + "%" : ""; };
+    const pr = W.pron[k] || W.pron.other, base = { nm: nm, sv: wfill(pr.sv, { nm: nm }), p: pr.p, pct: "" };
     const V = {
-      push: Object.assign({}, base, { gain: lossTxt(gain.push), loss: lossTxt(loss.push) + svcTo(loss.push), risk: A.riskDots(rp), rl: rp, why: wfill(trap ? W.why.pushTrap : tired ? W.why.pushTired : W.why.push, base) }),
-      hold: Object.assign({}, base, { gain: lossTxt(gain.hold), loss: lossTxt(loss.hold) + svcTo(loss.hold), trust: m(T.hold.trust), risk: A.riskDots(rh), rl: rh, why: wfill(trap ? W.why.holdTrap : W.why.hold, base) }),
+      push: Object.assign({}, base, { gain: lossTxt(gain.push), loss: lossTxt(loss.push) + svcTo(loss.push), risk: A.riskDots(rp), pct: hardPct(T.push.odds), rl: rp, why: wfill(trap ? W.why.pushTrap : tired ? W.why.pushTired : W.why.push, base) }),
+      hold: Object.assign({}, base, { gain: lossTxt(gain.hold), loss: lossTxt(loss.hold) + svcTo(loss.hold), trust: m(T.hold.trust), risk: A.riskDots(rh), pct: hardPct(T.hold.odds), rl: rh, why: wfill(trap ? W.why.holdTrap : W.why.hold, base) }),
       abort: Object.assign({}, base, { trust: lossTxt({ capital: T.abort.trust }), loyal: T.abort.loyalGain ? wfill(W.loyal.gain, { n: m(T.abort.loyalGain) }) : W.loyal.top }) };
-    const tpl = { push: W.push, hold: T.hold.safe ? W.hold : W.holdTrap, abort: W.abort }, L = {};
+    const sick = A.officerShift(id, k, a, kit, { push: true, trap: !!trap }, "loss").stress >= 5;
+    const tpl = { push: sick ? W.push.concat([W.pushSick]) : W.push, hold: T.hold.safe ? W.hold : W.holdTrap, abort: W.abort }, L = {};
     Object.keys(tpl).forEach(function (c) {
       const o = { rows: tpl[c].map(function (r) { return [r[0], W.labels[r[0]], wfill(r[1], V[c])]; }) };
       o.rows.forEach(function (r) { o[r[0]] = r[2]; });
-      o.lines = o.rows.map(function (r) { return r[1] + ": " + r[2]; }); L[c] = o;
+      o.lines = o.rows.map(function (r) { return r[1] ? r[1] + ": " + r[2] : r[2]; }); L[c] = o;
     });
-    const CLS = { best: "og", outcome: "og", worst: "or", cost: "or", risk: "oc" };
-    const html = function (o) { return o.rows.map(function (r) { return '<span class="' + CLS[r[0]] + '"><b class="ol">' + r[1] + ":</b> " + r[2].replace(/[\u25cf\u25cb]{5}/, function (d) { const n = d.split("\u25cf").length - 1; return '<span class="riskdots" role="img" aria-label="risk ' + n + ' of 5">' + d + "</span>"; }) + "</span>"; }).join(""); };
+    const CLS = { best: "og", outcome: "og", worst: "or", cost: "or", risk: "oc", note: "or note" };
+    const html = function (o) { return o.rows.map(function (r) { return '<span class="' + CLS[r[0]] + '">' + (r[1] ? '<b class="ol">' + r[1] + ":</b> " : "") + r[2].replace(/[\u25cf\u25cb]{5}/, function (d) { const n = d.split("\u25cf").length - 1; return '<span class="riskdots" role="img" aria-label="risk ' + n + ' of 5">' + d + "</span>"; }) + "</span>"; }).join(""); };
     return { T: T, L: L, V: V, loss: loss, gain: gain, d: { push: html(L.push), hold: html(L.hold), abort: html(L.abort) } };
   }
   // the "What do these words mean?" panel: a 44px toggle under the buttons; opening it never chooses anything

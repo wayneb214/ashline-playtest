@@ -169,7 +169,7 @@
       } else {
         res = "loss"; ch = A.apply({ secrecy: -8, trust: -4 });
         if (who !== PORTER) { s.loyal[who] = A.clamp5(s.loyal[who] - 2); s.stress[who] = A.clamp5(s.stress[who] + 1); }
-        body = esc(nm(who)) + " was nowhere near it, and everybody on the floor knows you thought they were. <b>Whoever really did it is still talking.</b>";
+        body = esc(nm(who)) + " was nowhere near it, and everybody on the floor knows you pointed the finger. <b>Whoever really did it is still talking.</b>";
         s.leaked = true;
       }
       if (window.FUN && res === "win") FUN.unlock("leak");
