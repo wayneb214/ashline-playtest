@@ -253,7 +253,7 @@
         '<li><span class="what watch">\ud83d\udc41 Watcher</span><span>Someone watching. Walk past and you are spotted: <b>+2 heat</b>.</span></li>' +
         '<li><span class="what dead">\u26d4 Blocked</span><span>No way through. You double back past them: <b>+1 heat</b>.</span></li>' +
         (timed ? '<li><span class="what slow">\u23f1 Too slow</span><span>If the bar runs out before you pick: <b>+1 heat</b>.</span></li>' : "") +
-        "</ul><p><b>Heat</b> is how close the watchers are. After six corners: 0 or 1 heat and you\u2019re clean, which helps the border crossing tonight. 2 or 3 and you\u2019re seen. 4 or more and they follow you, which hurts the crossing. At 6 the walk ends early.</p>" +
+        "</ul><p><b>Heat</b> is how close the watchers are. After six corners: 0 or 1 heat and you\u2019re unseen, which helps the border crossing tonight. 2 or 3 and you\u2019re seen. 4 or more and they follow you, which hurts the crossing. At 6 the walk ends early.</p>" +
         "<p>" + (timed ? "You get about " + Math.round(first / 1000) + " seconds a corner; the bar shows how long is left. It starts when you tap Start." : "No timer: take your time at each corner.") + " Tap a street or swipe \u25c0 \u25b2 \u25b6.</p>" +
         '<button class="btn primary" id="tgstart">Start corner 1</button></div></div>', "Read the rules, then tap Start. Nothing is timed yet.");
       $("tgstart").onclick = corner;
@@ -301,9 +301,9 @@
     if (S().done.tail) return; // panel 6 B1: one result
     const res = heat <= 1 ? "win" : heat <= 3 ? "mixed" : "loss";
     const ch = A.apply({ win: { secrecy: 8, safety: 4 }, mixed: { secrecy: -4 }, loss: { secrecy: -12, safety: -6 } }[res]);
-    const body = skipped ? "You take the long way: two buses, a cathedral and a department store\u2019s back stairs. SPARE KEY reaches Pimlico clean. <b>Clean streets help a lot at the border tonight.</b>"
-      : { win: "Heat " + heat + ". Nobody follows you into Pimlico. <b>Clean streets help a lot at the border tonight.</b>", mixed: "Heat " + heat + ". You lose most of them, but not all. Kesk will know something moved today.", loss: "Heat " + heat + ". They follow you to the door. <b>Kesk knows SPARE KEY is running: that hurts a lot at the border.</b>" }[res];
-    A.finishCase("tail", res, null, skipped ? "The long way round" : "On foot, heat " + heat, D.SITS3.tail.head[res], ch, { win: "CLEAN", mixed: "SEEN", loss: "FOLLOWED" }[res], body, '<div class="kbwrap"><img class="vignette" src="' + pic("tail-street") + '" alt="" style="object-position:center 40%"></div>', "The street game feeds the exfiltration.");
+    const body = skipped ? "You take the long way: two buses, a cathedral and a department store\u2019s back stairs. SPARE KEY reaches Pimlico unseen. <b>Quiet streets help a lot at the border tonight.</b>"
+      : { win: "Heat " + heat + ". Nobody follows you into Pimlico. <b>Quiet streets help a lot at the border tonight.</b>", mixed: "Heat " + heat + ". You lose most of them, but not all. Kesk will know something moved today.", loss: "Heat " + heat + ". They follow you to the door. <b>Kesk knows SPARE KEY is running: that hurts a lot at the border.</b>" }[res];
+    A.finishCase("tail", res, null, skipped ? "The long way round" : "On foot, heat " + heat, D.SITS3.tail.head[res], ch, { win: "UNSEEN", mixed: "SEEN", loss: "FOLLOWED" }[res], body, '<div class="kbwrap"><img class="vignette" src="' + pic("tail-street") + '" alt="" style="object-position:center 40%"></div>', "The street game feeds the exfiltration.");
   }
 
   // ---------- the listening pod ----------
@@ -341,7 +341,7 @@
   function common() {
     const s = S(), f = flags(), list = [];
     list.push(f.caught ? ["Mole caught", 10] : ["Mole still free", -10]);
-    if (s.done.tail) list.push({ win: ["Clean streets", 10], mixed: ["Partly seen", 0], loss: ["Followed in London", -15] }[s.done.tail]);
+    if (s.done.tail) list.push({ win: ["Quiet streets", 10], mixed: ["Partly seen", 0], loss: ["Followed in London", -15] }[s.done.tail]);
     if (s.done.cable) list.push({ win: ["Listening pod", 10], mixed: ["Faint pod", 5], loss: ["No pod", 0] }[s.done.cable]);
     if (s.bathNote) list.push(["Her note from Bath", 5]);
     if (A.late("exfil")) list.push(["Late", -(10 + A.late("exfil") * 5)]);

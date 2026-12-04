@@ -575,9 +575,7 @@
     const dk = document.querySelector(".desk-b"); if (dk) { if (window.FEEL && FEEL.reduce) dk.classList.add("go", "still"); else requestAnimationFrame(function () { dk.classList.add("go"); }); }
     if (S.day === 2) window.AH2.bindBoardButton();
     LOOK.rain(S.day === 1); // rain on the window is Day 1's weather; the other days have their own light (LOOK.day)
-    MENU.coach("desk", "Today\u2019s files are spread on your desk. Tap one to pick it up and read it, then <b>Start this case</b>. No.10 trust and the Service sit in the bar at the top.");
     if (window.FUN) FUN.promo();
-    MENU.coach("menu", "Tap \u2630 any time to pause, change settings or return to the title. The game saves itself.");
     $("endday").onclick = confirmEndDay;
     if (S.replayFirst) { S.replayFirst = false; save("briefing"); } // Batch O: tips come back from the second screen of a replay
   }
@@ -647,7 +645,7 @@
   function echoFiles(k) { return (S.echoes || []).filter(function (E) { return E.k === k; }).slice(-3).map(function (E) { return echoOf(E).file; }); }
   function echoFate(k) { const L = (S.echoes || []).filter(function (E) { return E.k === k; }); return L.length ? echoOf(L[L.length - 1]).fate : ""; }
   // panel 6 item 21: on Day 6, how the ending was decided (story points and No.10 trust against the rules) beside your calls
-  const RESW = { win: "worked", mixed: "partly worked", loss: "failed" };
+  const RESW = { win: "worked", mixed: "half worked", loss: "failed" };
   function endWhyHTML() {
     if (!window.AH4 || !AH4.endingParts) return "";
     const P = AH4.endingParts(), E = S.echoes || [], sg = function (n) { return n > 0 ? "+" + n : n < 0 ? "\u2212" + -n : "\u00b10"; };
@@ -714,7 +712,7 @@
     const t = score(S.meters.capital); if (t >= NO10_LOW && !(S.day <= 5 && t < SACK_LOW)) return "";
     return '<div class="card lowtrust" role="note" data-screen-note="lowtrust"><div class="kicker">No.10 trust ' + t + "/100</div><p><b>" + (S.day <= 3 && t >= SACK_LOW ? "No.10 is getting nervous." : "The Prime Minister is losing patience.") + "</b> " +
       (S.day === 6 ? "If trust ends Day 6 under 15, you resign. Under 30, a lost Downing Street means resigning too, and the quiet exit needs 30." : "Under 15 at the end of Day 6 means resigning. Under 20 at midnight, No.10 takes a file off your desk. " + sackRule()) +
-      (S.day >= 4 ? " Each case you close wins back +3 trust (+1 for a partial)." : "") + "</p></div>";
+      (S.day >= 4 ? " Each case you close wins back +3 trust (+1 if it half works)." : "") + "</p></div>";
   }
   function sackRule() {
     if (S.day > 5) return "";
@@ -728,7 +726,7 @@
   // round 5 (Wayne: "a case aborted before I picked anything"): a file that ran out of time says so, not "Failed", and an overdue
   // file says when it will close
   function expiredToday(id) { return (S.log || []).some(function (l) { return l.id === id && !l.k && /^Expired/.test(l.appr || ""); }); }
-  function dueWords(c) { return c.done && c.id === no10Took() ? "No.10 is handling it" : c.done && expiredToday(c.id) ? "Ran out of time" : c.done ? { win: "Closed", mixed: "Partial", loss: "Failed" }[c.done] : c.late ? "Overdue \u00b7 closes " + hh(c.due + EXPIRE) : "Due " + hh(c.due) + (c.left <= 5 ? " \u00b7 " + c.left + "h left" : ""); }
+  function dueWords(c) { return c.done && c.id === no10Took() ? "No.10 is handling it" : c.done && expiredToday(c.id) ? "Ran out of time" : c.done ? { win: "Closed", mixed: "Half worked", loss: "Failed" }[c.done] : c.late ? "Overdue \u00b7 closes " + hh(c.due + EXPIRE) : "Due " + hh(c.due) + (c.left <= 5 ? " \u00b7 " + c.left + "h left" : ""); }
   // round 5: the desk says which files closed without you today, and why (No.10 took one, or nobody went in time)
   function closedNote() {
     const gone = (S.log || []).filter(function (l) { return !l.k && /^Expired/.test(l.appr || ""); });
@@ -803,9 +801,9 @@
   const LESSONS = {
     leak: { n: 1, agent: "Each officer has <b>one strength</b>. Send the one marked \u2713 for this job. Tap <b>File</b> to see the rest.",
       agentFile: "Each officer has <b>one strength</b>, in the first line of their <b>File</b>. Read what the case will take, then pick the officer whose file sounds like it.",
-      approach: "Each plan shows the chance of a <b>clean</b> success and of a <b>partial</b> one, its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send.",
-      approachExact: "Each plan shows the chance of a <b>clean</b> success and of a <b>partial</b> one, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send.",
-      approachBand: "Each plan shows how likely a <b>clean</b> success and a <b>partial</b> one are, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send." },
+      approach: "Each plan shows the chance it <b>works</b> and the chance it <b>half works</b> (you get the result, but something goes wrong), its <b>hours</b>, and what happens <b>if it fails</b>. Your officer\u2019s favourite is starred. Tap a plan, then Send.",
+      approachExact: "Each plan shows the chance it <b>works</b> and the chance it <b>half works</b> (you get the result, but something goes wrong), its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send.",
+      approachBand: "Each plan shows how likely it is to <b>work</b> and to <b>half work</b> (you get the result, but something goes wrong), its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send." },
     defector: { n: 2, agent: "Officers come back tired. Whoever you send now can\u2019t go out again today, so think ahead.", approach: "<b>Slower</b> plans take longer but are safer. <b>Quicker</b> ones can backfire. Watch the deadline." },
     mole: { n: 3, accuse: "One of your officers is the mole. Open each <b>File</b> and compare it with the clue. The porter\u2019s sighting helps too." },
     sabotage: { n: 4, judge: "Two reports disagree. Choose the one you believe. If you\u2019re wrong, the odds collapse.", agent: "Last lesson: <b>Service</b> is your officers\u2019 health and loyalty. A strong Service lifts every plan\u2019s odds." }
@@ -1083,7 +1081,7 @@
   // under 12% Rare, 12-24% Sometimes, 25% and up Often. (It used to run through the clean thresholds and read "Long shot" nearly always.)
   function partBand(x) { return x >= 25 ? "Often" : x >= 12 ? "Sometimes" : "Rare"; }
   function previewBand(p) { return bandPct(cleanOf(p)); }
-  function chanceBoth(p, suffix) { return showExactPlan() ? "Clean " + cleanOf(p) + "% \u00b7 Partial " + partOf(p) + "%" + (suffix || "") : "Clean: " + previewBand(p) + " \u00b7 Partial: " + partBand(partOf(p)); }
+  function chanceBoth(p, suffix) { return showExactPlan() ? "Works " + cleanOf(p) + "% \u00b7 Half works " + partOf(p) + "%" + (suffix || "") : "Works: " + previewBand(p) + " \u00b7 Half works: " + partBand(partOf(p)); }
   function oddsChip(p, suffix) {
     return '<span class="chip odds">' + chanceBoth(p, suffix) + "</span>";
   }
@@ -1142,7 +1140,6 @@
       "Tap a file to read it. Tap Send, or drag the file onto the case, to send them.");
     dragSend(id, function (k) { approach(id, k); });
     $("back").onclick = briefing;
-    if (!showFit) MENU.coach("traits", "Each officer has <b>three traits</b>. Tap a file to read it. Tap <b>Send</b>, or drag the file onto the case, to send them.");
   }
   // round 5: before you send anyone, the plan screen says which other files would close (run out of time) while this one runs
   // round 5: the lifted case file also lists any other file that closes in the next 4 hours if nobody starts it
@@ -1190,8 +1187,6 @@
       if ($("kitt")) $("kitt").onclick = function () { kitOpen = !kitOpen; draw(); };
       if ($("go")) $("go").onclick = function () { const g = $("go"); if (g.disabled) return; g.disabled = true; if (window.VOICE) VOICE.play("op_" + k + "_send" + (1 + Math.floor(rnd() * 3))); FEEL.slam("APPROVED", null, function () { (window.OPS ? OPS.run : resolve)(id, k, s.approaches[sel], kit); }); };
       $("back").onclick = function () { pickAgent(id); };
-      // GT-B039: one explanation at a time, in one set of words. Ash's Day 1 tip already says it on the first plan screen, so the bubble waits for other screens.
-      if (!(S.day === 1 && PREFS.get("tips") && id === "leak")) MENU.coach("plans", showExactPlan() ? "Each plan shows the chance of a <b>clean</b> success and of a <b>partial</b> one, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send." : "Each plan shows how likely a <b>clean</b> success and a <b>partial</b> one are, its <b>hours</b>, and what happens <b>if it fails</b>. Tap a plan, then Send.");
     };
     draw();
   }
@@ -1253,24 +1248,18 @@
   function callParts(L) {
     return [[{ push: "pushing", hold: "holding" }[L.choice] || "your call", L.mod || 0], ["signs of a trap", L.trapMod || 0], ["what was happening on the ground", L.ground || 0]].filter(function (x) { return x[1]; });
   }
+  // Wayne, 4 Dec: the bold line says only what the call did, in plain words. It is left out when the story line above already says it
+  // (a pull-out, a Hold loss with nothing extra, a burned cover); the chance and its working live under BECAUSE and Show the maths.
   function opCallLine(op, k, res) {
     if (!op.hold && !op.abort && !op.push) return "";
     const L = S.lastOp || {}, nm = esc(first(k));
-    const odds = function () {
-      // Standard: the same word bands as the plan chips, never an exact %. Easy and Hard keep the figures (Wayne, 29 Nov: Hard shows %, like its plan chips, not risk dots). The full working is in Show the maths.
-      if (!showExactPlan()) {
-        if (L.base == null) return previewBand(L.odds) + ".";
-        const b = previewBand(L.base), a = previewBand(L.odds);
-        return b === a ? "Clean chance stayed: " + b + "." : "Clean chance: " + b + " \u2192 " + a + ".";
-      }
-      return L.base == null ? "Clean chance " + cleanOf(L.odds) + "%." : cleanOf(L.base) === cleanOf(L.odds) ? "Clean chance stayed " + cleanOf(L.odds) + "%." : "Clean chance " + cleanOf(L.base) + "% \u2192 " + cleanOf(L.odds) + "% (the working is under Show the maths).";
-    };
-    let what;
-    // A pull-out never rolls the plan, so a chance or a risk rating on this line is confusing. Just say they came home.
-    if (op.abort) what = "Pulled out. " + nm + " safe, no stress.";
-    else if (op.hold) what = { win: "Hold worked.", mixed: "Hold: partly done.", loss: "Hold, and it went wrong." }[res] + " " + odds() + " " + (res !== "loss" ? nm + " safe." : op.trap && L.wounded ? nm + " wounded by the trap." : L.soft ? nm + " safe; losses halved." : nm + " safe.");
-    else what = { win: !L.gain ? "Push paid off, but the top bar was already full." : L.floor ? "Push paid off: gains \u00d7" + OPT.push.winX + ", topped up to the least a pushed win pays." : L.capped ? "Push paid off: gains \u00d7" + OPT.push.winX + ", No.10 trust stopped at +" + OPT.push.winCap.capital + "." : "Push paid off: gains \u00d7" + OPT.push.winX + ".", mixed: "Push: partly done, nothing extra.", loss: "Push failed." }[res] + " " + odds() + (res === "loss" ? " " + nm + "\u2019s cover " + (L.burned ? "blown." : "held.") : ""); // QA round 4: "tired" is said once, in the story line
-    return '<p class="opcall">' + what + "</p>";
+    let what = "";
+    if (op.abort) what = "";
+    else if (op.hold) what = res !== "loss" ? "You held, so " + nm + " was safe." : op.trap && L.wounded ? "You held, but it was a trap, and " + nm + " was hurt." : L.soft ? "You held, so " + nm + " is safe and your losses were halved." : "";
+    else what = { win: !L.gain ? "You pushed and it paid off, but the top bar was already full." : L.floor ? "You pushed and it paid off: gains \u00d7" + OPT.push.winX + ", topped up to the least a pushed win pays." : L.capped ? "You pushed and it paid off: gains \u00d7" + OPT.push.winX + ", but No.10 trust stopped at +" + OPT.push.winCap.capital + "." : "You pushed and it paid off: gains \u00d7" + OPT.push.winX + ".", mixed: "You pushed and it half worked, so there was no extra payoff.", loss: L.burned ? "" : "You pushed and it failed, but " + nm + "\u2019s cover held." }[res]; // QA round 4: "tired" is said once, in the story line
+    // Easy and Hard keep the figure, in the plan chips' own words: "Chance it works" is the same number as Works on the plan card. Standard says no number.
+    if (showExactPlan() && !op.abort && L.odds != null) what += (what ? " " : "") + (L.base == null || cleanOf(L.base) === cleanOf(L.odds) ? "Chance it works " + cleanOf(L.odds) + "%." : "Chance it works " + cleanOf(L.base) + "% \u2192 " + cleanOf(L.odds) + "%.");
+    return what ? '<p class="opcall">' + what + "</p>" : "";
   }
   // the result line: the top bar's own totals for this case (Service includes officer stress and loyalty)
   function resultLine(dt, dv) {
@@ -1287,7 +1276,7 @@
   }
   function oddsNote(L, k, abort) {
     const st = oddsSteps(L, k), cp = abort ? [] : callParts(L);
-    const fin = abort ? L.base : L.odds, out = "Chance it works: " + st.map(function (x, i) { return i ? x[0] + " " + sgnPct(x[1]) : x[0] + " " + x[1] + "%"; }).join(", ") + (st.length > 1 ? " = " + L.base + "%" : "") + (abort ? " when you pulled out." : cp.length ? " before the call; " + cp.map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + " = " + L.odds + "%." : " before the call, and the call kept them there."); return out + " Of that, a clean success is " + cleanOf(fin) + "% and a partial " + partOf(fin) + "%.";
+    const fin = abort ? L.base : L.odds, out = "Chance of a result: " + st.map(function (x, i) { return i ? x[0] + " " + sgnPct(x[1]) : x[0] + " " + x[1] + "%"; }).join(", ") + (st.length > 1 ? " = " + L.base + "%" : "") + (abort ? " when you pulled out." : cp.length ? " before the call; " + cp.map(function (x) { return x[0] + " " + sgnPct(x[1]); }).join(", ") + " = " + L.odds + "%." : " before the call, and the call kept them there."); return out + " Of that, it works " + cleanOf(fin) + "% and half works " + partOf(fin) + "%.";
   }
   // Show the maths: each gauge's parts add up to the result line
   function mathsBox(M, cc, op, k) {
@@ -1469,7 +1458,7 @@
     if (cc) { S.echoes = (S.echoes || []).concat([{ day: S.day, id: id, k: k, c: cc, res: res, trap: !!op.trap, where: s.where, title: s.title, dt: ch.capital || 0 }]).slice(-24); }
     S.heads.push(head); S.log.push({ opc: cc || undefined, id: id, k: k, res: res, appr: a.t + (kitId && D.KIT[kitId] ? " + " + D.KIT[kitId].name.toLowerCase() : ""), slip: !!slip, head: head, fit: fitK, rec: recK, fitMain: S.day === 1 && res === "loss" && !fitK || undefined }); S.craft = (S.craft || []).concat([(fitK ? 0.7 : 0) + (recK ? 0.3 : 0)]);
     const nm = first(k);
-    let line = { win: nm + " pulled it off. Clean. Nobody will ever know.", mixed: nm + " got it done, but not cleanly. There will be questions.", loss: "It went wrong. " + nm + " is out \u2014 just \u2014 and badly shaken." }[res];
+    let line = { win: nm + " pulled it off. Nobody will ever know.", mixed: nm + " got it done, but something went wrong. There will be questions.", loss: "It went wrong. " + nm + " is out \u2014 just \u2014 and badly shaken." }[res];
     if (op.trap && !op.abort) line = (res === "loss" ? "It was a trap. They were waiting. " : "It was a trap, and " + nm + " slipped it anyway. ") + line;
     if (op.abort) line = op.trap ? "You pulled " + nm + " out. It was a trap: they were waiting. The case is lost, but " + nm + " walked home." : "You pulled " + nm + " out before it closed in. The case is lost, but " + nm + " walked home.";
     if (wrongSite && !op.abort) line = nm + " watched " + S.belief.charAt(0).toUpperCase() + S.belief.slice(1) + " all night. Nothing came. The work was somewhere else.";
@@ -1496,9 +1485,9 @@
     // the evidence still first, then the write-up, read aloud by Ash after the officer's own line
     evidThen(id, res, head, function () {
       // panel 6 v11 (Wayne's AAR review): one order: what happened, your call, why, what changed, the officer, the paper
-      const timeTx = (cc ? "" : (S.diff === "hard" ? "Clean chance " + cleanOf(odds) + "%" : chanceTx(odds) + " " + riskTag(riskLevel(odds))) + " \u00b7 ") + "took " + hrs + "h \u00b7 now " + hh(S.hour);
+      const timeTx = (cc ? "" : (S.diff === "hard" ? "Chance it works " + cleanOf(odds) + "%" : chanceTx(odds) + " " + riskTag(riskLevel(odds))) + " \u00b7 ") + "took " + hrs + "h \u00b7 now " + hh(S.hour);
       const dt = score(S.meters.capital) - t0, dv = svc() - v0, offi = '<div class="deltas officer">' + od("Stress", st0, S.stress[k]) + od("Loyalty", lo0, S.loyal[k]) + (worked ? '<span class="down">Overworked</span>' : "") + "</div>";
-      render('<div class="card outcome ' + res + (op.abort ? " pulled" : "") + '"><span class="stamp thud">' + (op.abort ? "PULLED OUT" : { win: "CLOSED", mixed: "PARTIAL", loss: "FAILED" }[res]) + "</span>" + vignette(id, res) + '<div class="ohead">' + face(k, res === "win" ? "happy" : res === "loss" ? "tense" : "") + "<h2>" + esc(s.title) + '</h2></div><p class="otime">' + timeTx.charAt(0).toUpperCase() + timeTx.slice(1) + "</p><p>" + esc(line) + (note ? " <strong>" + note + "</strong>" : "") + "</p>" +
+      render('<div class="card outcome ' + res + (op.abort ? " pulled" : "") + '"><span class="stamp thud">' + (op.abort ? "PULLED OUT" : { win: "CLOSED", mixed: "HALF WORKED", loss: "FAILED" }[res]) + "</span>" + vignette(id, res) + '<div class="ohead">' + face(k, res === "win" ? "happy" : res === "loss" ? "tense" : "") + "<h2>" + esc(s.title) + '</h2></div><p class="otime">' + timeTx.charAt(0).toUpperCase() + timeTx.slice(1) + "</p><p>" + esc(line) + (note ? " <strong>" + note + "</strong>" : "") + "</p>" +
         (cc ? callLine + (op.abort ? "" : because(id, k, a.t, ch, res)) + resultLine(dt, dv) + offi + (S.diff === "standard" ? "" : mathsBox({ want: want, extra: extra, back: S.day >= 4 && res !== "loss" && !op.abort ? NO10_BACK[res] || 0 : 0, dt: dt, dv: dv, mor: svcMor() - mor0 }, cc, op, k)) + (slip ? '<p class="slip">From the debrief: <em>' + esc(slip) + "</em></p>" : "")
           : because(id, k, a.t, ch, res) + deltas(Object.assign({}, ch, { capital: dt, service: dv })) + backLine(back) + (slip ? '<p class="slip">From the debrief: <em>' + esc(slip) + "</em></p>" : "") + offi) +
         (op.abort && op.trap ? '<p class="opafter">' + esc("Back at the car, " + nm + " sits for a long minute before turning the key.") + "</p>" : "") + headline(head) + "</div>" +
@@ -1515,7 +1504,6 @@
       S.lastWhy = null; $("go").onclick = briefing;
       if (window.FUN) FUN.event("case", { id: id, k: k, res: res });
     });
-    if (S.status && S.status[k] && S.status[k] !== "burned") MENU.coach("status", "Officers can come back <b>Tired</b> or <b>Wounded</b>, which makes their next plans less likely to work \u2014 Wounded, more so. It shows on their file and fades after a night\u2019s rest.");
   }
 
   // a non-officer case finishing (used by the mole accusation and Day 2 interrogations)
@@ -1634,7 +1622,7 @@
       if (id === "mole2") line += " " + window.AH2.afterCase("mole2", "win");
     } else {
       res = "loss"; ch = apply({ trust: -6, secrecy: -10, safety: -6 }); S.loyal[who] = clamp5(S.loyal[who] - 2); S.stress[who] = clamp5(S.stress[who] + 2);
-      head = "Officer suspended, then cleared, in Albion House mole hunt"; line = first(who) + " was clean, and is back at the desk, furious. The real mole now knows we\u2019re looking.";
+      head = "Officer suspended, then cleared, in Albion House mole hunt"; line = first(who) + " was innocent, and is back at the desk, furious. The real mole now knows we\u2019re looking.";
     }
     S.accused = who;
     finishCase(id, res, k, who === "none" ? "Kept watching" : "Accused " + first(who), head, ch, { win: "CAUGHT", mixed: "OPEN", loss: "WRONG" }[res], line,
@@ -1803,7 +1791,7 @@
       C: ["We got through it. I\u2019d rather not do that again.", "Half a day\u2019s work, C. I need the other half.", "Not the day I wanted. Not the worst, either."],
       D: ["A rough day. Your officers will have noticed before I did.", "I spent the afternoon answering questions I couldn\u2019t answer.", "This can\u2019t happen twice, C."],
       E: ["A bad day. Fleet Street smells blood, and so do I.", "I read about your day in the papers. That is never good.", "Come and see me in the morning. Early."] },
-    2: { A: ["Excellent. Whatever you did, do it quietly again.", "A clean day. I\u2019ve told nobody, which is a compliment.", "Splendid. Don\u2019t tell me how; I\u2019d only worry."],
+    2: { A: ["Excellent. Whatever you did, do it quietly again.", "A tidy day. I\u2019ve told nobody, which is a compliment.", "Splendid. Don\u2019t tell me how; I\u2019d only worry."],
       B: ["Good work. Tomorrow matters more.", "Sound, C. Keep your nerve for the morning.", "A good day. Not a great one. Good will do."],
       C: ["Patchy. I need better than patchy this week.", "We muddled through. Kessgrad won\u2019t let us muddle twice.", "Middling, C. The Varenians noticed the middle."],
       D: ["A rough day. The Cabinet asked about you by name.", "Too many loose ends, C. Somebody will pull one.", "Rough. I\u2019ve had calmer days at the dentist."],
@@ -1817,7 +1805,7 @@
     const act = S.day <= 3 ? 1 : 2, i = (vkey() % 3 + Math.max(0, S.day - (act === 1 ? 1 : 4))) % 3;
     return PM_LINES[act][/[A-E]/.test(g) ? g : "C"][i];
   }
-  const STAMPW = { win: "CLOSED", mixed: "PARTIAL", loss: "FAILED" };
+  const STAMPW = { win: "CLOSED", mixed: "HALF WORKED", loss: "FAILED" };
   // one line per file: who went, and in a few words why it went that way
   function fileWhy(l) {
     const s = CASES()[l.id] || {};
@@ -1867,7 +1855,7 @@
   }
   function gradeHowHTML() {
     const g = gradeParts(), L = S.log || [], won = L.filter(function (l) { return l.res === "win"; }).length, part = L.filter(function (l) { return l.res === "mixed"; }).length;
-    return '<details class="gradehow"><summary>How the grade works</summary><p class="gradeparts">Graded on today\u2019s cases, No.10\u2019s trust and the Service.</p><p>The grade follows how the day went. <b>Today\u2019s cases</b> (' + won + " of " + L.length + " closed" + (part ? ", " + part + " partly" : "") + "; a partial counts half) and <b>No.10 trust</b> (" + g.trust + "/100) count most, then <b>Service</b> (" + g.service + "/100) and the public mood. Your choice of officer doesn\u2019t change it: Ash notes that instead. If under a quarter of the cases closed, the grade is D at best." +
+    return '<details class="gradehow"><summary>How the grade works</summary><p class="gradeparts">Graded on today\u2019s cases, No.10\u2019s trust and the Service.</p><p>The grade follows how the day went. <b>Today\u2019s cases</b> (' + won + " of " + L.length + " closed" + (part ? ", " + part + " half worked" : "") + "; a case that half works counts half) and <b>No.10 trust</b> (" + g.trust + "/100) count most, then <b>Service</b> (" + g.service + "/100) and the public mood. Your choice of officer doesn\u2019t change it: Ash notes that instead. If under a quarter of the cases closed, the grade is D at best." +
       (g.bonus ? " On Easy the grade gets a small cushion; the leaderboard score leaves it out." : "") + "</p><p>A is a strong day all round, B a good one, C mixed, D rough and E bad. Gold is an A, Silver a B, Bronze a C.</p></details>";
   }
   function verdictHTML(grade) {

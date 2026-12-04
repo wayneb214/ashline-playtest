@@ -214,7 +214,7 @@
     let sel = null, chip = null;
     const ch = chips(), helps = swapHelps(), base = A.diff().odds + sum(helps) + (A.svc() - 50) / 4;
     const OPTS = [
-      { k: "trade", t: "Trade", d: "Give Kesk something real. Ours walks across, his walks back. Clean, and it costs us.", risk: "low", need: "chip", loss: { safety: -14, capital: -6, service: -6, secrecy: -6 }, fail: "Kesk takes the chip and keeps your officer.", odds: function () { return clampP(58 + base + (chip ? chip.v : 0)); } },
+      { k: "trade", t: "Trade", d: "Give Kesk something real. Ours walks across, his walks back. A fair swap, and it costs us.", risk: "low", need: "chip", loss: { safety: -14, capital: -6, service: -6, secrecy: -6 }, fail: "Kesk takes the chip and keeps your officer.", odds: function () { return clampP(58 + base + (chip ? chip.v : 0)); } },
       { k: "bluff", t: "Bluff", d: "Bring an empty car and a confident face. Tell him we have more than we do.", risk: "med", loss: { safety: -8, capital: -8, trust: -8, service: -6 }, fail: "Kesk sees the empty car, drives away and tells the press.", odds: function () { return clampP(34 + base + Math.min(30, ch.length * 10) + keskMod("med") + surprise("med")); } },
       { k: "rescue", t: "Rescue", d: "While everyone watches the bridge, a team takes ours from the car. Fast, and loud if it goes wrong.", risk: "high", pm: 45, loss: { safety: -14, capital: -16, service: -6 }, fail: "The far bank is waiting and the team pulls back.", odds: function () { return clampP(40 + base + keskMod("high") + surprise("high")); } }];
     const draw = function () {
@@ -522,7 +522,7 @@
   }
   // panel 6 item 21: the same sums as ending(), itemised for the Day 6 report, with the rule that decided it
   function endingParts() {
-    const s = S(), d = days(), sw = (d[5] || {}).swap || "loss", e3 = (d[3] || {}).end || "loss", W = { win: "won", mixed: "partly", loss: "lost", traded: "traded" };
+    const s = S(), d = days(), sw = (d[5] || {}).swap || "loss", e3 = (d[3] || {}).end || "loss", W = { win: "won", mixed: "half worked", loss: "lost", traded: "traded" };
     const rows = [["Day 3 \u00b7 the woman in green (" + W[e3] + ")", { win: 2, mixed: 1, loss: 0, traded: 0 }[e3]], ["Day 5 \u00b7 the bridge (" + W[sw] + ")", { win: 2, mixed: 1, loss: 0 }[sw]],
       ["Day 6 \u00b7 the chase (" + (W[s.done.chase] || "not run") + ")", { win: 2, mixed: 1, loss: 0 }[s.done.chase] || 0], ["Day 6 \u00b7 Downing Street (" + (W[s.done.showdown] || "not run") + ")", { win: 3, mixed: 1, loss: 0 }[s.done.showdown] || 0],
       ["The leak closed", s.leakCaught || (d[4] || {}).leak === "win" ? 1 : 0]];
@@ -543,7 +543,7 @@
     if (e.showdown === "loss") miss.push("a Downing Street that wasn\u2019t lost");
     // Batch P: when the 30 rule is what turned a won Downing Street into the front page, the letter says so first
     const q = ending() === "scandal" && e.p >= 4 && e.showdown !== "loss" && e.t < 30 ? "<b>Why not the quiet exit:</b> it needed No.10 trust 30, and you had " + e.t + ". " : "";
-    return q + "<b>How close to a knighthood:</b> you needed " + (miss.length > 1 ? miss.slice(0, -1).join(", ") + " and " + miss[miss.length - 1] : miss[0]) + ". Points come from the woman in green, the bridge and the chase (2 for a win, 1 for a partial), Downing Street (3 for a win, 1 for a partial) and closing the leak (1).";
+    return q + "<b>How close to a knighthood:</b> you needed " + (miss.length > 1 ? miss.slice(0, -1).join(", ") + " and " + miss[miss.length - 1] : miss[0]) + ". Points come from the woman in green, the bridge and the chase (2 for a win, 1 if it half works), Downing Street (3 for a win, 1 if it half works) and closing the leak (1).";
   }
   const END = {
     knight: { name: "Knighted in silence", cine: "end2-good", lead: "PALACE HONOURS \u2018UNNAMED OFFICIAL\u2019", sub: "A senior official honoured \u00b7 No reason given \u00b7 Varenian visitor \u2018went home early\u2019", sub2: "A quiet knighthood \u2018for services\u2019 \u00b7 No.10 says no more \u00b7 Tractor talks end early", pic: "no10", alt: "The Prime Minister handing a letter to a man in a dark coat in a panelled room at No.10", flash: "A small box arrives by hand, no covering letter, no return address. Inside, a ribbon. Ash pins it to the noticeboard upside down, where only the building can see it. <b>Nobody outside will ever know why.</b>" },

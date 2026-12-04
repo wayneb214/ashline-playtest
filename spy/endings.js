@@ -7,7 +7,7 @@
     a2_knight: "img/end-a2_knight.jpg", a2_quiet: "img/end-a2_quiet.jpg", a2_scandal: "img/end-a2_scandal.jpg", a2_resign: "img/end-a2_resign.jpg", sacked: "img/end-sacked.jpg" };
   const ACT = { win: "Act 1", mixed: "Act 1", loss: "Act 1", traded: "Act 1", wi_good: "Bonus day", wi_bad: "Bonus day", a2_knight: "Act 2", a2_quiet: "Act 2", a2_scandal: "Act 2", a2_resign: "Act 2", sacked: "Any day" };
   // panel 6 item 16: each hint says exactly what reaches the ending (the rules in act2.js ending(), spy.js sacking, replay.js)
-  const HINT = { win: "Day 3: get Vass across the border clean (the run fully works).", mixed: "Day 3: get Vass out, but only partly cleanly.", loss: "Day 3: lose the border run (or leave it on the desk).", traded: "Day 3: take Kesk\u2019s offer when the Prime Minister rings.",
+  const HINT = { win: "Day 3: get Vass across the border without a hitch (the run fully works).", mixed: "Day 3: get Vass out, but the run only half works.", loss: "Day 3: lose the border run (or leave it on the desk).", traded: "Day 3: take Kesk\u2019s offer when the Prime Minister rings.",
     wi_good: "Bonus day (title screen, after Day 3): make at least two of the three careful calls.", wi_bad: "Bonus day: make two or more rash calls.",
     a2_knight: "Day 6: 6+ story points, No.10 trust 45+ and Downing Street not lost.", a2_quiet: "Day 6: 4+ story points, No.10 trust 30+ and Downing Street not lost.",
     a2_scandal: "Day 6: fall short of a quiet exit while keeping No.10 trust 15+ (30+ if Downing Street is lost).", a2_resign: "Day 6: No.10 trust under 15, or Downing Street lost with trust under 30.",

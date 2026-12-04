@@ -74,7 +74,6 @@
       };
     };
     draw();
-    MENU.coach("mini-proof", "Turn the dial with \u25c0 \u25b6 until the bottom line reads as English, then lock it. One wrong guess is forgiven.");
   }
 
   // ---------- Day 4: faces at the window ----------
@@ -200,7 +199,6 @@
       });
     };
     draw();
-    MENU.coach("mini-faces", "Compare the two photos. One person is in both. Tap them in the <b>second</b> photo.");
   }
 
   // ---------- Day 3: which story is the lie? ----------
@@ -239,7 +237,6 @@
       });
     };
     draw();
-    MENU.coach("mini-lie", "Hands-on case: read the clues, then tap the story that <b>contradicts</b> them.");
   }
 
   document.addEventListener("DOMContentLoaded", function () { addCases(window.AH_DATA); });

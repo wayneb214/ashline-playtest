@@ -21,7 +21,7 @@ window.AH_DATA = (function () {
       approaches: [
         { t: "Slowly, by the book", d: "A crowded caf\u00e9. Out over two days.", mod: 10, risk: "low", stress: 1, win: { secrecy: 6, safety: 4, capital: 4 }, mixed: { secrecy: -2, capital: 2 }, loss: { safety: -8, capital: -6 } },
         { t: "Bring her out tonight", d: "A car at the back door. Fast and loud.", mod: -8, risk: "high", stress: 2, win: { capital: 14, secrecy: 2 }, mixed: { secrecy: -8, capital: 6 }, loss: { safety: -16, trust: -6, secrecy: -10 } },
-        { t: "Let the Embassy take her", d: "Open asylum. Clean, public, and Varenia will howl.", mod: 18, risk: "med", stress: 0, win: { trust: 8, capital: -6, secrecy: -10 }, mixed: { capital: -10, secrecy: -10 }, loss: { capital: -14, trust: -4 } }
+        { t: "Let the Embassy take her", d: "Open asylum. Simple, public, and Varenia will howl.", mod: 18, risk: "med", stress: 0, win: { trust: 8, capital: -6, secrecy: -10 }, mixed: { capital: -10, secrecy: -10 }, loss: { capital: -14, trust: -4 } }
       ],
       head: { win: "Varenian official \u2018missing\u2019 from Vienna post", mixed: "Diplomatic chill after mystery Vienna visa", loss: "Woman detained at Vienna station; Foreign Office silent" }
     },

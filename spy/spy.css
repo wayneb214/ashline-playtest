@@ -701,11 +701,6 @@ body.in-cine #rain { opacity: .85; }
 .sheet details { border-top: 1px solid rgba(0,0,0,.12); padding: 10px 0; }
 .sheet summary { font-weight: 700; cursor: pointer; min-height: 28px; }
 body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
-.coach { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-t) + 70px); z-index: 70; max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; background: #1b2a22; color: #f3ead6; border: 1px solid var(--brass); border-radius: 8px; padding: 10px 12px; font-size: .9375rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,.6); opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
-.coach.on { opacity: 1; transform: none; }
-.coach b { color: var(--brass-hi); font: 700 0.875rem var(--type, monospace); letter-spacing: .06em; text-transform: uppercase; }
-.coach span { flex: 1; }
-.coach button { min-height: 40px; border: 1px solid var(--brass-lo); background: transparent; color: var(--brass-hi); border-radius: 6px; padding: 0 10px; cursor: pointer; }
 .sheet h2, .sheet summary { color: var(--paper-ink); font-family: var(--display, serif); }
 .sheet p, .sheet details p { color: var(--paper-ink); opacity: 1; }
 .sheet details p { animation: none; }
@@ -859,9 +854,8 @@ body.paused #view, body.paused #hud { filter: blur(2px) brightness(.7); }
 /* ---------- Panel readability pass (Nov 2026): 17px body, 15px decision text, 14px floor, 44px targets ---------- */
 .phone.call .note .tx, .phone .note .tx { font-size: 1.0625rem; line-height: 1.45; }
 .otile .filebtn, .filebtn { min-height: 44px; }
-.coach button { min-height: 44px; min-width: 64px; }
 .radio { font-size: 1rem; }
-/* the bottom hint bar never covers the officer cards: the coach and odds box already explain the drag */
+/* the bottom hint bar never covers the officer cards: the odds box already explains the drag */
 body:has(#view [data-screen="officer-pick"]) #hintbar { display: none; }
 /* answer outranks "let it ring": a big pulsing green knob, and a quiet text button underneath */
 .swipe { height: 68px; max-width: 340px; border-radius: 34px; }
@@ -1420,12 +1414,6 @@ body:has(.cine-ask) #subtitle { display: none; }
 .flash-card.had { min-height: 0; padding-top: 52px; background: linear-gradient(180deg, rgba(8,9,9,.6), rgba(8,9,9,.95)), url(img/flash-bath.jpg) center 30% / cover no-repeat; }
 .cine-ask .askflash p, .cine-ask .askflash p.now { color: #2a2116 !important; opacity: 1 !important; }
 .cine-ask .askflash .fbar { flex-wrap: wrap; } .cine-ask .askflash .fbar span { white-space: nowrap; }
-/* coach tip: a second button to switch every tip off */
-.coach .cbtns { flex: none; display: flex; flex-direction: column; gap: 6px; }
-.coach .coachoff { font-size: .875rem; }
-/* GT-B048: the tip is a fixed card under the top bar (it was in the page flow, below the screen and under #hintbar), kept inside the screen on a short phone, buttons side by side so the text keeps the width */
-.coach > span:not(.cbtns) { max-height: calc(100vh - var(--safe-t, 0px) - 84px - 78px); overflow-y: auto; }
-@media (max-width: 600px) { .coach { flex-wrap: wrap; } .coach > span:not(.cbtns) { flex: 1 1 60%; } .coach .cbtns { flex: 1 1 100%; flex-direction: row; } .coach .cbtns button { flex: 1; } }
 
 /* the "Tap a file" hint is hidden while a file is open on the desk */
 body:has(#dk-file) #hintbar { visibility: hidden; }

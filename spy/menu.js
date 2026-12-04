@@ -127,10 +127,11 @@
     ["Officer", "One of your field agents. New recruits go by code names (Kestrel, Heron, Swift) on the radio."],
     ["Stress and loyalty", "Each officer\u2019s strain and faith in you. High stress makes a blown cover more likely on a Push, and at full stress a failure can get them signed off; very low loyalty can end in a resignation."],
     ["Push", "On the radio: the long shot. Worse odds than Hold, but three times the plan\u2019s gains if it works (never less than No.10 trust +" + window.OPMODEL.OPT.push.winMin.capital + " and Service +" + window.OPMODEL.OPT.push.winMin.service + ", and No.10 trust from one case stops at +" + window.OPMODEL.OPT.push.winCap.capital + "); a failure costs more than the plan on its own, the officer comes back wounded, and their cover can be blown."],
-    ["Hold", "On the radio: wait and watch. Better odds than Push and the plan\u2019s normal gains. If it does not come off cleanly, waiting costs some Service and a little No.10 trust; a failure costs half, and the officer stays safe (not on a trap)."],
+    ["Hold", "On the radio: wait and watch. Better odds than Push and the plan\u2019s normal gains. If it only half works or fails, waiting costs some Service and a little No.10 trust; a failure costs half, and the officer stays safe (not on a trap)."],
     ["Pull out", "On the radio: pull the officer out. The case is lost and No.10 trust drops, but the officer comes home safe and their loyalty goes up by one (unless it is already at the top)."],
     ["Risk dots", "{riskList}"],
-    ["Partly works", "Done, but not cleanly: a smaller gain, and people ask questions."],
+    ["Works", "The job comes off as planned: the plan\u2019s full result."],
+    ["Half works", "You get the result, but something goes wrong: a smaller gain, and people ask questions."],
     ["Trap and tell", "Sometimes the other side is waiting. The officer reports a warning sign (the tell, marked \u26a0) before you choose. On a trap, Hold costs in full."],
     ["Cover blown", "The officer\u2019s face is known. They are burned: out of the field for good."],
     ["Halved and full losses", "What a failure costs. Hold halves the losses, unless it was a trap."],
@@ -156,32 +157,7 @@
     $("hp-gloss").onclick = function () { glossary(back); };
   }
 
-  // ---------- one-time coach marks: a short tip the first time a mechanic appears ----------
-  // Batch L: coach marks are remembered per game, not per device, so the next person to start a New Game on
-  // this phone gets them too. Inside one game a card never shows twice.
-  let seenLoose = {};
-  const seenMap = function () { const st = window.AH && AH.S && AH.S(); if (!st) return seenLoose; st.coachSeen = st.coachSeen || {}; return st.coachSeen; };
-  const coachQ = [];
-  let coachOn = "";
-  function coach(key, html) {
-    const seenC = seenMap();
-    if (seenC[key] || !PREFS.get("tips") || /[?&]nocoach=1/.test(location.search)) return;
-    // one tip per screen: anything else waits until the next time its trigger fires on a new screen
-    const scr = document.querySelector("#view [data-screen]"), here = (scr ? scr.getAttribute("data-screen") : "") + "|" + (window.AH && AH.S && AH.S() ? AH.S().day + ":" + AH.S().hour : "");
-    if ($("coach") || coachOn === here) return;
-    coachOn = here;
-    seenC[key] = 1;
-    const old = $("coach"); if (old) old.remove();
-    const c = document.createElement("div"); c.id = "coach"; c.className = "coach"; c.setAttribute("role", "status");
-    c.innerHTML = "<b>New</b><span>" + html + '</span><span class="cbtns"><button type="button" aria-label="Dismiss tip">Got it</button><button type="button" class="coachoff" aria-label="No more tips">No more tips</button></span>';
-    document.body.appendChild(c); requestAnimationFrame(function () { c.classList.add("on"); });
-    let gone = false; const go = function () { if (gone) return; gone = true; c.classList.remove("on"); setTimeout(function () { c.remove(); }, 300); };
-    c.querySelector("button").onclick = function (e) { e.stopPropagation(); go(); };
-    c.querySelector(".coachoff").onclick = function (e) { e.stopPropagation(); PREFS.set("tips", false); go(); if (window.FUN && FUN.toast) FUN.toast("Tips off. Switch them back on in Settings."); };
-    setTimeout(go, Math.max(9000, Math.ceil(((c.textContent.match(/\S+/g) || []).length) / 200 * 60000 + 1500))); // round 6: a long tip stays up long enough to read
-  }
-
-  window.MENU = { coach: coach, open: open, close: close, settings: settings, help: help, glossary: glossary, GLOSS: GLOSS, RISK: RISK, RISK_NOTE: RISK_NOTE, riskHTML: riskHTML, confirm: confirm, sheet: sheet };
+  window.MENU = { open: open, close: close, settings: settings, help: help, glossary: glossary, GLOSS: GLOSS, RISK: RISK, RISK_NOTE: RISK_NOTE, riskHTML: riskHTML, confirm: confirm, sheet: sheet };
   document.addEventListener("DOMContentLoaded", function () { const b = $("menu"); if (b) b.onclick = function (e) { e.stopPropagation(); open(); }; });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("sheet")) close(); });
 })();

@@ -4,8 +4,8 @@
   "use strict";
   const KEY = "albion-ach", GC_PREFIX = "albionhouse.ach.";
   const ACH = [
-    ["first_win", "First stamp", "Close a case with a clean CLOSED stamp."],
-    ["clean_day", "Clean sheet", "Finish a day without a single failed case."],
+    ["first_win", "First stamp", "Close a case with a CLOSED stamp."],
+    ["clean_day", "Unbeaten", "Finish a day without a single failed case."],
     ["gold_day", "Gold standard", "Earn a Gold rating for a day."],
     ["all_gold", "Triple gold", "Gold on all three days of one game."],
     ["codebreaker", "Codebreaker", "Crack Kesk\u2019s postcard first time."],
@@ -15,19 +15,19 @@
     ["mole", "Mole catcher", "Name the mole correctly."],
     ["no_hurt", "Nobody hurt", "Finish Act 1 with no officer wounded, burned or lost."],
     ["trust", "Never lost No.10", "Finish Act 1 without No.10 trust ever dropping below 40/100."],
-    ["home", "Home before midnight", "Bring the woman in the green coat home clean."],
+    ["home", "Home before midnight", "Bring the woman in the green coat home without a hitch."],
     ["leak", "Who showed him the door", "Find the Day 4 leak."],
-    ["bridge", "Across the bridge", "Bring your held officer home clean on Day 5."],
+    ["bridge", "Across the bridge", "Bring your held officer home without a hitch on Day 5."],
     ["knight", "Knighted in silence", "Earn the best ending of Act 2."],
     ["six", "The whole week", "Finish all six days of one game."]
   ];
   let got = {}; try { got = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
   const A = function () { return window.AH; };
-  // One pop-up at a time: toasts queue, wait while a cutscene, sheet or coach mark is up, and dock over the ticker
+  // One pop-up at a time: toasts queue, wait while a cutscene or sheet is up, and dock over the ticker
   // (the one band with nothing to tap), so they never cover the report or a control.
   const TQ = []; let tBusy = false;
   // GT-B009: the ending reveal (the PM's last call, the paper, the letter) plays before any epilogue or unlock toast
-  const blocked = function () { return document.body.classList.contains("in-cine") || !!document.querySelector(".cine, .cine-gate, .sheet-bg, .coach, .epi, .dk-file, [aria-modal=true], .frontpage, [data-screen=sackcall], [data-screen=sacked], [data-screen=sackletter]"); };
+  const blocked = function () { return document.body.classList.contains("in-cine") || !!document.querySelector(".cine, .cine-gate, .sheet-bg, .epi, .dk-file, [aria-modal=true], .frontpage, [data-screen=sackcall], [data-screen=sacked], [data-screen=sackletter]"); };
   // Batch L: a toast may not sit over the menu button or any other control outside the page (an open file's buttons)
   const overControl = function (t) {
     const r = t.getBoundingClientRect(), obs = window.POLISH && POLISH.obstacles ? POLISH.obstacles(true) : [], mb = document.getElementById("menu");
@@ -189,7 +189,6 @@
     MENU.sheet('<div class="promo"><div class="kicker">Promotion \u00b7 Albion House</div><img class="portrait" src="img/' + ag.img + '.jpg" alt=""><h2>' + A().esc(ag.name) + '</h2><p>Earned a new trait in the field:</p><span class="badge grown big">' + t.n + "</span><p class=\"fine\">" + t.tx + ". It counts towards the odds whenever it applies.</p>" + '<button class="btn primary" id="promo-ok">Well done</button></div>', "promo-sheet");
     if (window.SFX && SFX.stamp) SFX.stamp(); FEEL.buzz("win");
     document.getElementById("promo-ok").onclick = function () { MENU.close(); promo(); };
-    MENU.coach("promo", "Officers earn <b>XP</b> from successes. At 2, 5 and 8 XP they gain a new trait that lifts their odds.");
   }
   const FUN = window.FUN = { nextUp: nextUp, reachable: reachable, replayDay: replayDay, count: count, total: ACH.length, HINT: HINT, traits: traits, xp: xp, xpLine: xpLine, promo: promo, ACH: ACH, event: event, track: track, medal: medal, medalHTML: medalHTML, screen: screen, open: open, GC_PREFIX: GC_PREFIX, toast: toast, unlock: unlock, got: function () { return got; },
     onUnlock: function (gcId) { const P = window.Capacitor && Capacitor.Plugins; if (P && P.GameCenter && P.GameCenter.reportAchievement) P.GameCenter.reportAchievement({ id: gcId, percent: 100 }).catch(function () {}); } };

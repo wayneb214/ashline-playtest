@@ -27,9 +27,9 @@
     showdown: { img: "img/out-showdown.jpg", kind: "cctv", cam: "CAM 4 \u00b7 WHITEHALL GATE", t: "19:58" }
   };
   const NEWS = { defector: 1, sabotage: 1, exfil: 1, manchester: 1, swap: 1, showdown: 1 };
-  const WORD0 = { win: "CLOSED", mixed: "PARTIAL", loss: "FAILED" };
+  const WORD0 = { win: "CLOSED", mixed: "HALF WORKED", loss: "FAILED" };
   const NOTE = {
-    cctv: { win: "SUBJECT SECURED", mixed: "PARTIAL VISUAL", loss: "SIGNAL LOST" },
+    cctv: { win: "SUBJECT SECURED", mixed: "HALF A PICTURE", loss: "SIGNAL LOST" },
     lens: { win: "POSITIVE ID", mixed: "IMAGE UNCLEAR", loss: "TARGET GONE" }
   };
   const DAYW = { 1: "WED", 2: "THU", 3: "FRI", 4: "SAT", 5: "SUN", 6: "MON" };

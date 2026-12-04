@@ -16,7 +16,7 @@
     // been set up for them. Radio text only (no recorded audio for these yet).
     // GT story audit: after the call is made, what is seen at the target and how it ends follow the roll that settles it
     seen: { win: ["{n}: Door\u2019s open. Nobody in the way.", "{n}: It\u2019s going to plan. Still moving."], mixed: ["{n}: Slower than I\u2019d like. Still moving.", "{n}: Not everything is where it should be. Carrying on."], loss: ["{n}: They\u2019re onto me. This isn\u2019t going to plan.", "{n}: It\u2019s going wrong. Looking for a way out."] },
-    done: { win: ["{n}: Done. Clean.", "Static. Then breathing. Then: \u2018Done.\u2019"], mixed: ["{n}: Part of it. Not all. Coming out.", "{n}: Partly done. That\u2019s what there was."], loss: ["{n}: No good. It\u2019s gone. Coming out.", "{n}: Blown. Getting clear."] },
+    done: { win: ["{n}: Done. No trouble.", "Static. Then breathing. Then: \u2018Done.\u2019"], mixed: ["{n}: Part of it. Not all. Coming out.", "{n}: Half done. That\u2019s what there was."], loss: ["{n}: No good. It\u2019s gone. Coming out.", "{n}: Blown. Getting clear."] },
     // the question, when nothing is wrong: a plan that already looks good and no trap
     askCalm: ["{n}: Looks clear from here. Push, hold, or pull me out?", "{n}: Nothing in the way so far. Push on, hold, or pull out?"],
     trap: ["{n}: Two cars I don\u2019t recognise. Same plates as yesterday.",
@@ -54,13 +54,16 @@
     // panel 6 items 1, 6, 7 and 9: one "What the words mean" panel under the buttons, the same on every call (it never hints
     // at a trap). Plain words, no percentages.
     meansBtn: "What do these words mean?",
-    means: [["Risk", "{riskList}"],
-      ["Partly works", "the job gets done, but not cleanly: the plan\u2019s smaller result, and no extra payoff for pushing."],
+    means: [["Hold", "the safer call: better odds, and the officer stays safe (unless it is a trap). If it only half works or fails, waiting costs something, and a failure costs half of what the plan risks."],
+      ["Push", "the long shot: worse odds than Hold, but three times the plan\u2019s gains if it works. A failure costs more than a Hold and can blow the officer\u2019s cover, which is likelier when the officer is stressed."],
+      ["Pull out", "brings the officer home safe, and a little more loyal, with any kit item still in the bag. The case is lost, No.10 trust drops, and half the plan\u2019s hours are still gone."],
+      ["Risk", "{riskList}"],
+      ["Half works", "you get the result, but something goes wrong: the plan\u2019s smaller result, and no extra payoff for pushing."],
       ["Best case", "what the top bar gains if it works. A Push has worse odds than a Hold, but makes the plan\u2019s gains three times as big (at least No.10 trust +" + window.OPMODEL.OPT.push.winMin.capital + ", Service +" + window.OPMODEL.OPT.push.winMin.service + "; No.10 trust from one case stops at +" + window.OPMODEL.OPT.push.winCap.capital + ")."],
       ["Service", "the second meter on the top bar: your officers\u2019 strength and morale. Under 30, they refuse the highest-risk plans until rested. The lower it is, the less likely every plan is to work. It can\u2019t end the game on its own."],
       ["Cover may be blown", "if a Push fails, the other side may get a look at the officer. If they do, the officer is out of the field for good."],
       ["Full losses", "on a trap they were waiting, so holding back doesn\u2019t help: the whole loss lands and the officer is hurt."],
-      ["Waiting cost", "If a Hold does not come off cleanly, waiting costs No.10 trust \u2212" + Math.abs(window.OPMODEL.OPT.hold.trust) + " and Service \u2212" + Math.abs(window.OPMODEL.OPT.hold.service) + " (the team is tied up). A Hold that works costs nothing."],
+      ["Waiting cost", "If a Hold only half works or fails, waiting costs No.10 trust \u2212" + Math.abs(window.OPMODEL.OPT.hold.trust) + " and Service \u2212" + Math.abs(window.OPMODEL.OPT.hold.service) + " (the team is tied up). A Hold that works costs nothing."],
       ["Tired", "a Push leaves the officer Tired tomorrow as well: noticeably less likely to pull off their next plan."]],
     // the reason after the dot: plain and true to the state ({nm} officer code name, {sv} "she\u2019s"/"he\u2019s", {p} "her"/"his")
     why: { push: "ahead of {p} tail", pushTired: "{sv} exhausted", pushTrap: "they know {p} route", hold: "waiting for a safe gap", holdTrap: "they\u2019re watching the exits" },
@@ -82,7 +85,7 @@
     // fewer dots, but the two can share a count. (Was panel 6 v7: Push one more on a tie.)
     let rh = A.riskLevel(T.hold.odds), rp = A.riskLevel(T.push.odds);
     // Wayne, 4 Dec: on Hard only, the buttons show the same clean chance the result card gives ("Clean chance 62%"); the header dots and the risk dots stay
-    const hardPct = function (o) { return S.diff === "hard" ? " \u00b7 Clean chance " + A.cleanOf(o) + "%" : ""; };
+    const hardPct = function (o) { return S.diff === "hard" ? " \u00b7 Chance it works " + A.cleanOf(o) + "%" : ""; };
     const pr = W.pron[k] || W.pron.other, base = { nm: nm, sv: wfill(pr.sv, { nm: nm }), p: pr.p, pct: "" };
     const V = {
       push: Object.assign({}, base, { gain: lossTxt(gain.push), loss: lossTxt(loss.push) + svcTo(loss.push), risk: A.riskDots(rp), pct: hardPct(T.push.odds), rl: rp, why: wfill(trap ? W.why.pushTrap : tired ? W.why.pushTired : W.why.push, base) }),
@@ -300,7 +303,6 @@
       $("opask").innerHTML = (tellTxt ? '<p class="optell" role="note">\u26a0 <b>On the radio just now:</b> \u201c' + esc(tellTxt.replace(/^[^:]+:\s*/, "")) + "\u201d</p>" : "") + '<div class="opchoice">' + ["abort", "hold", "push"].map(function (c) { return '<button class="btn opbtn op-' + c + '" data-op="' + c + '"><b>' + CHOICE[c].t + '</b><small class="optrade">' + TD[c] + "</small></button>"; }).join("") + '<p class="opwait">The line stays open until you choose.</p>' + meansHTML() + "</div>";
       document.querySelectorAll("[data-op]").forEach(function (b) { b.onclick = function () { choose(b.getAttribute("data-op")); }; });
       bindMeans();
-      MENU.coach("op", "Halfway through, your officer asks for a call. <b>Push</b> is the long shot: worse odds than Hold, but three times the gains if it works; a fail costs more than a Hold and can blow their cover (likelier when they\u2019re stressed). <b>Hold</b> has the better odds and keeps them safe (unless it\u2019s a trap); if it only partly works or fails, waiting costs some Service, and a fail costs half of what the plan risks. <b>Pull out</b> brings them home safe and more loyal, and any kit item stays in the bag, but the case is lost, No.10 notices, and half the plan\u2019s hours are still gone. Listen for signs of a trap. Risk dots, under their name and on each button, show how likely it is to fail: more filled dots, more risk. They wait for your answer.");
     };
     if (timer) clearInterval(timer);
     moveMark(0, st);
@@ -308,7 +310,7 @@
     say(line(0), "", KIND[0]); logged = 1;
     timer = setInterval(function () {
       if (!$("opbar")) { clearInterval(timer); timer = null; return; }
-      if (window.AH_PAUSED || document.getElementById("coach")) return;
+      if (window.AH_PAUSED) return;
       if (asked && !chosen) return; // waiting for C: no clock, no default
       if (pending && !fast && (t + 100) / total >= askAt) return;
       t += 100; $("opbar").style.width = Math.min(100, t / total * 100) + "%"; moveMark(t / total, st);
